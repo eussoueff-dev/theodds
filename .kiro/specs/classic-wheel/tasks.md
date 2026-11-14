@@ -36,11 +36,11 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** Run 5 draws with about 12 names. Each spin is about 9 s with a slow crawl at the end, and the pointer always rests inside the winner's segment, away from the pegs. The winner screen shows that name. Ticks and the flapper match each peg, and the flapper still moves with sound off. Performance shows about 60fps.
   - _Requirements: 2.1–2.9, 3.1–3.4, 4.1–4.3_
 
-- [ ] 5. Integration and polish
-  - [ ] 5.1 Switch Crate → Wheel → Crate several times. No leftover elements, styles or running tweens.
-  - [ ] 5.2 Duplicates and removal: with `A, A, B, C` and remove winner on, one A is removed and the waiting wheel redraws with 3 segments.
-  - [ ] 5.3 Fullscreen and resize during a spin: the wheel stays sharp and stops on the winner.
-  - [ ] 5.4 Layout at 1920x1080, 1366x768, 768px and 360px. Contrast of the labels on all three segment colors.
-  - [ ] 5.5 Run-through: 200 names, 5 draws with remove winner on, at about 60fps, with no console errors.
+- [x] 5. Integration and polish
+  - [x] 5.1 Switch Crate → Wheel → Crate several times. No leftover elements, styles or running tweens.
+  - [x] 5.2 Duplicates and removal: with `A, A, B, C` and remove winner on, one A is removed and the waiting wheel redraws with 3 segments.
+  - [x] 5.3 Fullscreen and resize during a spin: the wheel stays sharp and stops on the winner.
+  - [x] 5.4 Layout at 1920x1080, 1366x768, 768px and 360px. Contrast of the labels on all three segment colors.
+  - [x] 5.5 Run-through: 200 names, 5 draws with remove winner on, at about 60fps, with no console errors.
   - **Test:** Everything above works without a reload, and `core/picker.js` is unchanged.
   - _Requirements: 4.4, 5.2, 5.3, 5.5, 5.6_

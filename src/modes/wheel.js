@@ -564,6 +564,11 @@ export function mount(target) {
 export function preview(names) {
   wheelNames = names.length >= 2 ? [...names] : [];
   clearShade();
+  // The placeholder never spins, so turn it upright (its "?" would be tilted).
+  if (wheelNames.length === 0 && disc) {
+    rotation = 0;
+    gsap.set(disc, { rotation: 0 });
+  }
   drawFace();
 }
 
