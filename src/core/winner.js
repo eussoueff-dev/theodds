@@ -1,0 +1,182 @@
+// The shared winner screen, used by every mode after its reveal ends.
+//
+//   await showWinner(stageEl, 'Priya Raman', { sound, drawNumber: 3, reducedMotion: false });
+//
+// It flashes the stage, plays the win sound, fires confetti and shows the name
+// in big text. The Promise resolves when the host dismisses the screen with the
+// "Next draw" button, Enter or Escape.
+//
+// Everything is drawn inside the stage element, so it still shows when only the
+// stage is fullscreen. Only transform and opacity are animated.
+
+import { gsap } from 'gsap';
+import confetti from 'canvas-confetti';
+
+// Ignore dismiss keys for a moment after the screen appears, so a key press
+// that started the draw can't close the screen by accident.
+const DISMISS_DELAY_MS = 700;
+
+// Smallest font size for the winner's name. Below this, long names wrap instead.
+const MIN_NAME_PX = 44;
+
+const CONFETTI_COLORS = ['#ffc531', '#ffe08a', '#ffffff', '#f3f5fa', '#e8a400'];
+
+export function showWinner(stageEl, name, { sound, drawNumber, reducedMotion = false } = {}) {
+  return new Promise((resolve) => {
+    // Remember what had focus, so we can give it back when the screen closes.
+    const previousFocus = document.activeElement;
+
+    // ----- Build the screen -----
+    const screen = document.createElement('div');
+    screen.className = 'winner';
+    screen.setAttribute('role', 'dialog');
+    screen.setAttribute('aria-modal', 'true');
+    screen.setAttribute('aria-labelledby', 'winner-name');
+    screen.innerHTML = `
+      <div class="winner__backdrop"></div>
+      <canvas class="winner__confetti" aria-hidden="true"></canvas>
+      <div class="winner__flash" aria-hidden="true"></div>
+      <div class="winner__content">
+        <p class="winner__label"></p>
+        <h2 class="winner__name" id="winner-name"></h2>
+        <button class="btn winner__next" type="button">Next draw</button>
+      </div>
+    `;
+
+    const backdrop = screen.querySelector('.winner__backdrop');
+    const flash = screen.querySelector('.winner__flash');
+    const canvas = screen.querySelector('.winner__confetti');
+    const label = screen.querySelector('.winner__label');
+    const nameEl = screen.querySelector('.winner__name');
+    const nextButton = screen.querySelector('.winner__next');
+
+    // textContent (not innerHTML) so a name can never inject HTML.
+    label.textContent = drawNumber ? `Winner of draw ${drawNumber}` : 'Winner';
+    nameEl.textContent = name;
+
+    stageEl.appendChild(screen);
+    fitName(nameEl, screen);
+
+    // ----- Confetti on a canvas inside the stage -----
+    const fire = confetti.create(canvas, { resize: true, useWorker: true });
+    fireConfetti(fire, reducedMotion);
+
+    // ----- The reveal moment -----
+    if (sound) sound.play('win');
+
+    const intro = gsap.timeline();
+    intro.fromTo(backdrop, { opacity: 0 }, { opacity: 1, duration: 0.25 }, 0);
+
+    if (reducedMotion) {
+      // A calm fade, no flash and no zoom.
+      intro.fromTo(nextButton.parentElement, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0);
+    } else {
+      intro
+        .fromTo(flash, { opacity: 0 }, { opacity: 1, duration: 0.07, ease: 'power1.in' }, 0)
+        .to(flash, { opacity: 0, duration: 0.45, ease: 'power2.out' }, 0.07)
+        .fromTo(
+          nameEl,
+          { scale: 0.8, opacity: 0 },
+          { scale: 1, opacity: 1, duration: 0.7, ease: 'back.out(1.6)' },
+          0.05
+        )
+        .fromTo(label, { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.25)
+        .fromTo(nextButton, { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.5);
+    }
+
+    // ----- Dismissing -----
+    let canDismiss = false;
+    let closed = false;
+    const delayTimer = setTimeout(() => {
+      canDismiss = true;
+    }, DISMISS_DELAY_MS);
+
+    function onKey(event) {
+      if (event.key === 'Enter' || event.key === 'Escape') {
+        event.preventDefault();
+        close();
+      }
+    }
+
+    function close() {
+      if (!canDismiss || closed) return;
+      closed = true;
+      clearTimeout(delayTimer);
+      document.removeEventListener('keydown', onKey);
+      intro.kill();
+
+      gsap.to(screen, {
+        opacity: 0,
+        duration: reducedMotion ? 0.15 : 0.3,
+        onComplete: () => {
+          fire.reset();
+          screen.remove();
+          if (previousFocus && previousFocus.isConnected) previousFocus.focus();
+          resolve();
+        },
+      });
+    }
+
+    nextButton.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    nextButton.focus({ preventScroll: true });
+  });
+}
+
+// Make the name as big as possible while it still fits:
+// 1. On one line, if that keeps it at least MIN_NAME_PX.
+// 2. Otherwise wrapped between words, shrunk until the longest word fits
+//    and the whole name takes at most half the stage height.
+// Words are only broken in the middle as a last resort (see .winner__name CSS).
+function fitName(nameEl, screen) {
+  const box = screen.getBoundingClientRect();
+  const maxWidth = nameEl.clientWidth || box.width * 0.9; // .winner__name is full width in CSS
+  const maxHeight = box.height * 0.5;
+  // Never taller than about a third of the stage.
+  const maxSize = Math.min(box.height * 0.3, 260);
+
+  // Step 1: one line.
+  nameEl.style.whiteSpace = 'nowrap';
+  nameEl.style.fontSize = `${maxSize}px`;
+  const oneLineSize = Math.floor(maxSize * Math.min(1, maxWidth / nameEl.scrollWidth));
+  if (oneLineSize >= Math.min(MIN_NAME_PX, maxSize)) {
+    nameEl.style.fontSize = `${oneLineSize}px`;
+    return;
+  }
+
+  // Step 2: wrap between words.
+  nameEl.style.whiteSpace = 'normal';
+  nameEl.style.overflowWrap = 'normal'; // measure the longest word without breaking it
+  nameEl.style.fontSize = `${maxSize}px`;
+  let size = maxSize * Math.min(1, maxWidth / nameEl.scrollWidth);
+  nameEl.style.fontSize = `${size}px`;
+  if (nameEl.scrollHeight > maxHeight) size *= maxHeight / nameEl.scrollHeight;
+
+  nameEl.style.fontSize = `${Math.floor(size)}px`;
+  nameEl.style.overflowWrap = ''; // back to the CSS last resort
+}
+
+// Two cannons from the bottom corners, then a burst from the middle.
+// With reduced motion: a single small burst.
+function fireConfetti(fire, reducedMotion) {
+  if (reducedMotion) {
+    fire({ particleCount: 60, spread: 70, startVelocity: 30, origin: { y: 0.6 }, colors: CONFETTI_COLORS });
+    return;
+  }
+
+  const cannon = { particleCount: 120, spread: 55, startVelocity: 70, ticks: 260, colors: CONFETTI_COLORS };
+  fire({ ...cannon, angle: 60, origin: { x: 0, y: 0.95 } });
+  fire({ ...cannon, angle: 120, origin: { x: 1, y: 0.95 } });
+
+  setTimeout(() => {
+    fire({
+      particleCount: 160,
+      spread: 120,
+      startVelocity: 45,
+      scalar: 1.2,
+      ticks: 300,
+      origin: { x: 0.5, y: 0.45 },
+      colors: CONFETTI_COLORS,
+    });
+  }, 250);
+}

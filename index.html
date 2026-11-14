@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#060914" />
+    <title>The Odds</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23060914'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffc531' stroke-width='4'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div class="app">
+      <!-- Header: name of the app and the global controls -->
+      <header class="topbar">
+        <h1 class="wordmark">The Odds</h1>
+        <div class="topbar__controls">
+          <label class="field">
+            <span>Mode</span>
+            <!-- Options are filled in by main.js from the MODES list. -->
+            <select id="mode-select" class="select"></select>
+          </label>
+          <button id="sound-toggle" class="btn" type="button" aria-pressed="true">Sound on</button>
+          <button id="fullscreen-btn" class="btn" type="button">Fullscreen</button>
+        </div>
+      </header>
+
+      <!-- Host panel: everything the host uses to set up the draw -->
+      <aside class="panel" aria-label="Draw setup">
+        <section class="names">
+          <div class="names__head">
+            <label class="names__label" for="name-box">Names</label>
+            <output id="name-count" class="names__count" for="name-box" aria-live="polite">0</output>
+          </div>
+          <textarea
+            id="name-box"
+            class="names__box"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="Paste names here, one per line"
+          ></textarea>
+          <label class="btn upload">
+            Upload CSV
+            <input id="csv-input" class="visually-hidden" type="file" accept=".csv,text/csv,text/plain" />
+          </label>
+          <p id="upload-error" class="error" role="alert" hidden></p>
+        </section>
+
+        <label class="toggle">
+          <input id="remove-toggle" type="checkbox" />
+          <span>Remove winner after pick</span>
+        </label>
+
+        <section class="history" aria-labelledby="history-title">
+          <h2 id="history-title" class="history__title">Winners</h2>
+          <!-- Filled in by main.js after each draw, newest first. -->
+          <ol id="history-list" class="history__list"></ol>
+          <p id="history-empty" class="history__empty">Winners show up here after each draw.</p>
+        </section>
+      </aside>
+
+      <!-- Stage: what the audience sees. This is the fullscreen target. -->
+      <main id="stage" class="stage">
+        <div class="stage__beams" aria-hidden="true"></div>
+        <!-- Only visible in fullscreen, for touch screens with no Esc key. -->
+        <button id="exit-fullscreen-btn" class="btn stage__exit" type="button" hidden>Exit fullscreen</button>
+        <!-- The active mode draws itself in here (see MODES in main.js). -->
+        <div id="mode-container" class="stage__mode"></div>
+        <div class="stage__actions">
+          <button id="draw-btn" class="draw-btn" type="button" disabled>Draw</button>
+          <p id="draw-hint" class="draw-hint">Add at least 2 names</p>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

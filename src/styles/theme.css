@@ -1,0 +1,640 @@
+/*
+  The Odds: "stadium night" theme.
+
+  The top block holds the shared tokens. Every mode uses these
+  variables instead of hard-coded colors, fonts or glows.
+  Below the tokens are the base page styles and the app shell layout.
+*/
+
+/* ---------- Tokens ---------- */
+
+:root {
+  /* Colors */
+  --night: #060914;        /* page background: deep blue-black night sky */
+  --stand: #101831;        /* panels, tiles, inputs */
+  --stand-2: #1c2a5c;      /* a lighter navy, for alternating wheel segments */
+  --stand-edge: #24305a;   /* thin borders and dividers */
+  --gold: #ffc531;         /* the one accent: marker, draw button, winner */
+  --gold-bright: #ffe08a;  /* hover and highlight on gold */
+  --gold-glow: rgba(255, 197, 49, 0.45);
+  --chalk: #f3f5fa;        /* main text, about 18:1 on --night */
+  --haze: #8c97b8;         /* secondary text, about 6.6:1 on --night */
+  --danger: #ff6b6b;       /* error text */
+  --floodlight: rgba(255, 214, 130, 0.17); /* warm light falling from the stadium lamps */
+
+  /* Rarity colors (CS:GO tiers), used for tile borders. Cosmetic only. */
+  --rarity-blue: #4b69ff;
+  --rarity-purple: #8847ff;
+  --rarity-pink: #d32ce6;
+  --rarity-red: #eb4b4b;
+  --rarity-gold: #ffd700;
+
+  /* Fonts (self-hosted through @fontsource, see main.js) */
+  --font-display: 'Big Shoulders Display', 'Impact', sans-serif;
+  --font-text: 'Barlow', 'Segoe UI', sans-serif;
+
+  /* Type scale: ratio 1.333 (perfect fourth) */
+  --step--1: 0.8rem;
+  --step-0: 1rem;
+  --step-1: 1.333rem;
+  --step-2: 1.777rem;
+  --step-3: 2.369rem;
+  --step-4: 3.157rem;
+  --step-5: 4.209rem;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Shape */
+  --radius-small: 6px;     /* inputs, small buttons */
+  --radius-large: 14px;    /* the draw button */
+
+  /* Glow used on gold elements */
+  --glow: 0 0 24px var(--gold-glow), 0 0 80px rgba(255, 197, 49, 0.28);
+
+  /* Layout */
+  --panel-width: 360px;
+}
+
+/* ---------- Base ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  /* Text grows with the screen: 16px on phones, about 21px on a 1080p projector. */
+  font-size: clamp(16px, 0.6vw + 10px, 22px);
+  color-scheme: dark;
+  scrollbar-color: var(--stand-edge) transparent; /* dark scrollbars to match the theme */
+}
+
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--chalk);
+  font-family: var(--font-text);
+  font-weight: 500;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* One clear gold focus ring for every control. */
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Hidden from sight but still there for keyboards and screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- App shell ---------- */
+
+/* Desktop and projector: header on top, host panel left, stage right.
+   The app fills the screen exactly, so there are no page scrollbars. */
+.app {
+  display: grid;
+  grid-template-columns: var(--panel-width) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'top   top'
+    'panel stage';
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* ---------- Header ---------- */
+
+.topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--stand-edge);
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: var(--step-3);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--gold);
+  text-shadow: 0 0 22px var(--gold-glow);
+}
+
+.topbar__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* ---------- Small controls ---------- */
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--haze);
+}
+
+.select {
+  appearance: none;
+  min-height: 2.5rem;
+  padding: var(--space-2) 2.25rem var(--space-2) var(--space-3);
+  background: var(--stand)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23ffc531' stroke-width='2'/%3E%3C/svg%3E")
+    no-repeat right 0.75rem center;
+  border: 1px solid var(--stand-edge);
+  border-radius: var(--radius-small);
+  color: var(--chalk);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-4);
+  background: transparent;
+  border: 1px solid var(--stand-edge);
+  border-radius: var(--radius-small);
+  color: var(--chalk);
+  font-weight: 700;
+  white-space: nowrap; /* labels like "Sound on" stay on one line */
+  cursor: pointer;
+}
+
+.btn:hover {
+  border-color: var(--gold);
+}
+
+.btn[aria-pressed='false'] {
+  color: var(--haze);
+}
+
+.select:disabled,
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- Host panel ---------- */
+
+.panel {
+  grid-area: panel;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-height: 0; /* lets the history list scroll inside the panel */
+  padding: var(--space-5);
+  border-right: 1px solid var(--stand-edge);
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1 1 55%;
+  min-height: 12rem;
+}
+
+.names__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.names__label {
+  font-weight: 700;
+  font-size: var(--step-1);
+}
+
+.names__count {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: var(--step-3);
+  line-height: 1;
+  color: var(--gold);
+}
+
+.names__box {
+  flex: 1;
+  min-height: 8rem;
+  width: 100%;
+  padding: var(--space-3);
+  background: var(--stand);
+  border: 1px solid var(--stand-edge);
+  border-radius: var(--radius-small);
+  line-height: 1.5;
+  resize: none;
+}
+
+.names__box::placeholder {
+  color: var(--haze);
+}
+
+.upload {
+  position: relative;
+  align-self: flex-start;
+}
+
+/* The real file input is hidden but still reachable with Tab,
+   so the focus ring is drawn on its label instead. */
+.upload:has(input:focus-visible) {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.error {
+  color: var(--danger);
+  font-size: var(--step--1);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+
+.toggle input {
+  width: 1.3rem;
+  height: 1.3rem;
+  margin: 0;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1 1 45%;
+  min-height: 0;
+}
+
+.history__title {
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
+.history__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.history__item {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr;
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--stand-edge);
+}
+
+.history__number {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--step-1);
+  color: var(--gold);
+}
+
+.history__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history__empty {
+  color: var(--haze);
+}
+
+/* ---------- Stage (what the audience watches) ---------- */
+
+.stage {
+  grid-area: stage;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a wide mode (like a long strip) can't stretch the stage */
+  grid-template-rows: 1fr auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    /* a faint pitch-green haze rising from the bottom */
+    radial-gradient(ellipse 80% 45% at 50% 115%, rgba(46, 120, 84, 0.22), transparent 70%),
+    var(--night);
+}
+
+/* Two static floodlight beams falling from the top corners.
+   They are blurred cones, drawn once; nothing here animates. */
+.stage__beams {
+  position: absolute;
+  inset: -10%;
+  z-index: -1;
+  pointer-events: none;
+  filter: blur(28px);
+  background:
+    conic-gradient(from 150deg at 8% 0%, transparent 0deg, var(--floodlight) 9deg, transparent 22deg),
+    conic-gradient(from 188deg at 92% 0%, transparent 0deg, var(--floodlight) 13deg, transparent 22deg);
+}
+
+/* Quiet exit button in the corner, shown only while the stage is fullscreen.
+   It sits above the winner screen so it always works. */
+.stage__exit {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: 20;
+  background: var(--night);
+  color: var(--haze); /* quiet, but still AA contrast */
+  font-size: var(--step--1);
+}
+
+.stage__exit:hover,
+.stage__exit:focus-visible {
+  color: var(--chalk);
+}
+
+/* The active mode draws itself inside this box. */
+.stage__mode {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center; /* centered vertically, full width horizontally */
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-5);
+}
+
+.stage__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-5) var(--space-7);
+}
+
+/* The big gold Draw button. The glow lives on a separate layer so hover
+   only changes opacity, and pressing only changes transform. */
+.draw-btn {
+  position: relative;
+  min-width: 14rem;
+  padding: var(--space-3) var(--space-7);
+  background: var(--gold);
+  border: 0;
+  border-radius: var(--radius-large);
+  color: var(--night);
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: var(--step-4);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: transform 120ms ease-out;
+}
+
+.draw-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: var(--glow);
+  opacity: 0.7;
+  transition: opacity 200ms ease-out;
+}
+
+.draw-btn:hover::after {
+  opacity: 1;
+}
+
+.draw-btn:active {
+  transform: scale(0.97);
+}
+
+.draw-btn:disabled {
+  background: var(--stand);
+  color: var(--haze);
+  cursor: not-allowed;
+  transform: none;
+}
+
+.draw-btn:disabled::after {
+  opacity: 0;
+}
+
+.draw-hint {
+  min-height: 1.45em; /* keeps its line when empty, so the Draw button never jumps */
+  color: var(--haze);
+}
+
+/* ---------- Winner screen (shared by every mode, see core/winner.js) ---------- */
+
+/* Covers the whole stage. Layers from back to front:
+   backdrop, content (name), confetti, flash. */
+.winner {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+}
+
+.winner__backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 50%, rgba(255, 197, 49, 0.16), transparent 70%),
+    rgba(6, 9, 20, 0.93);
+}
+
+.winner__content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-5);
+  text-align: center;
+}
+
+.winner__label {
+  color: var(--chalk);
+  font-weight: 700;
+  font-size: var(--step-2);
+}
+
+.winner__name {
+  width: 100%; /* full width, so fitName() measures the space available */
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+  color: var(--gold);
+  text-shadow:
+    0 0 30px var(--gold-glow),
+    0 0 90px rgba(255, 197, 49, 0.3);
+  overflow-wrap: anywhere;
+}
+
+.winner__next {
+  margin-top: var(--space-5);
+  min-width: 10rem;
+  font-size: var(--step-1);
+  background: var(--night);
+}
+
+.winner__confetti {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.winner__flash {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%, #fffaf0, #ffe08a 45%, rgba(255, 197, 49, 0.85));
+}
+
+/* ---------- Small screens: stack everything and let the page scroll ---------- */
+
+@media (max-width: 900px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    grid-template-areas:
+      'top'
+      'stage'
+      'panel';
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .wordmark {
+    font-size: var(--step-2);
+  }
+
+  .stage {
+    min-height: 68svh; /* tall enough for a full-width wheel */
+  }
+
+  .stage__mode {
+    padding: var(--space-3);
+  }
+
+  .stage__actions {
+    padding-bottom: var(--space-6);
+  }
+
+  .draw-btn {
+    min-width: 0;
+    width: 100%;
+    max-width: 22rem;
+  }
+
+  .panel {
+    border-right: 0;
+    border-top: 1px solid var(--stand-edge);
+    padding: var(--space-4);
+  }
+
+  .names {
+    flex: none;
+  }
+
+  .names__box {
+    min-height: 10rem;
+  }
+
+  .history__list {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar__controls {
+    width: 100%;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .topbar__controls .btn {
+    padding-inline: var(--space-3);
+  }
+
+  .topbar__controls .select {
+    padding-left: var(--space-2);
+  }
+
+  .topbar__controls .field > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+/* People who ask the OS for less motion get no button motion. */
+@media (prefers-reduced-motion: reduce) {
+  .draw-btn,
+  .draw-btn::after {
+    transition: none;
+  }
+}
