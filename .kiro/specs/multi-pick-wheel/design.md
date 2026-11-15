@@ -74,8 +74,10 @@ showWinners(stageEl, entries, { sound, reducedMotion }) -> Promise   // entries:
 - It is the same screen as `showWinner`: flash, win sound, confetti on a canvas inside the stage, and dismissing with Next draw, Enter or Escape after 0.7 s.
 - The content is a title, "The winners", and a numbered list of names, each with its draw number in gold.
   - 1 to 5 winners: one column, names large (sized to fit, like the single winner).
-  - 6 to 10 winners: two columns.
-  - Names cut off with an ellipsis if needed.
+  - 6 to 10 winners: two columns, unless one column gives bigger text (narrow screens such as a 768px tablet or a 360px phone).
+  - **Sizing (`fitWinnerList`):** every row is measured once at 100px. The font size is the smallest of: the height limit (60% of the stage over the rows), the width limit (the widest row in each column plus the column gap must fit the content box), and a cap of 110px for one column or 64px for two.
+  - Names are cut off with an ellipsis only below 16px (the full name stays in the tooltip). This never happens on a 1080p projector.
+- **Confetti runs without a worker** (`useWorker: false`). canvas-confetti shares one worker between all canvases. A resize while a canvas measures 0x0 (for example, one just removed) makes that worker call `getBoundingClientRect` on an `OffscreenCanvas` and crash. A few hundred particles on the main thread still run at 60fps.
 - The names come in one after another, 0.12 s apart (only opacity and transform), or all at once with reduced motion.
 - The shared parts (building the overlay, flash, confetti, dismiss) are split out of `showWinner` into internal helpers, so both functions use the same code. `showWinner` looks and behaves exactly as before.
 
@@ -86,6 +88,8 @@ showWinners(stageEl, entries, { sound, reducedMotion }) -> Promise   // entries:
 ```js
 export function paintWheelFace(canvas, size, names)   // segments, dividers, labels, rim, pegs, hub, placeholder
 ```
+
+The winner highlight is shared the same way, as `paintWheelShade(canvas, size, n, k)` (n segments, highlight segment k).
 
 Wheel's own `drawFace()` becomes a one-line call to it. The look, label rules, peg rules and placeholder are unchanged, and Wheel's tests still pass. Multi-pick calls the same function, so both wheels look identical.
 
@@ -115,6 +119,7 @@ The styles copy Wheel's pointer, flapper, glow and disc rules under the `.multi`
 - `roundSize()` returns the current N.
 - **Limits:** `maxWinners(entryCount) = clamp(entryCount - 1, 1, 10)`. The `−` button is disabled at 1 and `+` at the maximum.
 - **Default** N is 3, lowered to the maximum if needed.
+- The host's choice (`chosenWinners`) is stored apart from the value in use (`winnersPerRound`). When a short list lowers N and the list grows again, N goes back to the host's choice.
 - `preview(names)` re-checks the limit every time the list changes, lowers N if needed and updates the label ("1 winner" / "N winners").
 - During a round the buttons are disabled. They come back in the next `preview()`.
 - The buttons have the labels "Fewer winners" and "More winners", the gold focus ring and a 44px minimum size.
@@ -131,7 +136,7 @@ For each pick `i` (0 to N−1):
    - ticks and flapper kicks on every segment change, as in Wheel.
    - **Reduced motion:** 3 s, 2 turns, `power2.out`, a small flapper tilt.
 3. **Highlight:** the shade fades in over 0.35 s (same as Wheel).
-4. **Banner** (decision Q3), about 2 s: "Winner i+1 of N" small and the name large in gold, over the lower part of the wheel. It scales from 0.9 to 1 and fades in, holds, then fades out. With reduced motion: 1.2 s, opacity only.
+4. **Banner** (decision Q3), about 2 s: "Winner i+1 of N" small and the name large in gold (font size `max(16px, wheel size × 0.038)`), over the lower part of the wheel. It scales from 0.9 to 1 and fades in, holds, then fades out. With reduced motion: 1.2 s, opacity only.
 5. **Remove the winner's segment** (skipped after the last pick):
    - take the entry `winners[i].index` off the current list;
    - paint the *new* wheel onto `.multi__next`;
@@ -159,7 +164,7 @@ The current wheel list tracks positions in the original `names`, so `winners[i].
 
 ## destroy()
 
-1. Kill the spin, banner, removal and highlight timelines.
+1. Kill the spin, banner, removal and highlight timelines (all tracked in one `runningAnimations` set).
 2. Resolve any pending `playRound` Promise.
 3. Disconnect the `ResizeObserver` and remove the elements and styles.
 4. Reset N to its default.

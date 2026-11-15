@@ -53,7 +53,8 @@ export function showWinner(stageEl, name, { sound, drawNumber, reducedMotion = f
 }
 
 // Several winners from one Multi-pick round, in the order they were picked.
-// entries: [{ drawNumber, name }]. Up to 5 in one column, 6 to 10 in two.
+// entries: [{ drawNumber, name }]. Up to 5 in one column, 6 to 10 in two
+// (or one, when that gives bigger text; see fitWinnerList).
 export function showWinners(stageEl, entries, { sound, reducedMotion = false } = {}) {
   return presentScreen(stageEl, { sound, reducedMotion }, (content, intro) => {
     const title = document.createElement('p');
@@ -63,8 +64,6 @@ export function showWinners(stageEl, entries, { sound, reducedMotion = false } =
 
     const list = document.createElement('ol');
     list.className = 'winner__list';
-    const cols = entries.length > 5 ? 2 : 1;
-    list.style.setProperty('--cols', String(cols));
 
     const items = entries.map(({ drawNumber, name }) => {
       const item = document.createElement('li');
@@ -82,12 +81,7 @@ export function showWinners(stageEl, entries, { sound, reducedMotion = false } =
     list.replaceChildren(...items);
     content.prepend(title, list);
 
-    // Size the names so every row fits on the stage.
-    const box = content.parentElement.getBoundingClientRect();
-    const rows = Math.ceil(entries.length / cols);
-    const byHeight = (box.height * 0.6) / rows / 1.2;
-    const size = Math.max(24, Math.min(byHeight, cols === 1 ? 110 : 64));
-    list.style.fontSize = `${Math.floor(size)}px`;
+    fitWinnerList(list, items, content);
 
     if (!reducedMotion) {
       intro.fromTo(title, { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.15);
@@ -138,8 +132,11 @@ function presentScreen(stageEl, { sound, reducedMotion = false }, fillContent) {
     intro.fromTo(backdrop, { opacity: 0 }, { opacity: 1, duration: 0.25 }, 0);
     fillContent(content, intro);
 
-    // Confetti on a canvas inside the stage.
-    const fire = confetti.create(canvas, { resize: true, useWorker: true });
+    // Confetti on a canvas inside the stage. No worker: canvas-confetti shares
+    // one worker between all canvases, and a resize while a canvas measures
+    // 0x0 (e.g. just removed) crashes that worker's animation loop. A few
+    // hundred particles are cheap enough to draw on the main thread.
+    const fire = confetti.create(canvas, { resize: true, useWorker: false });
     fireConfetti(fire, reducedMotion);
 
     if (sound) sound.play('win');
@@ -191,6 +188,48 @@ function presentScreen(stageEl, { sound, reducedMotion = false }, fillContent) {
     document.addEventListener('keydown', onKey);
     nextButton.focus({ preventScroll: true });
   });
+}
+
+// Smallest font size for the winners list. Below this, names end in "…"
+// (the full name stays in the tooltip). A 1080p projector never gets near it.
+const MIN_LIST_PX = 16;
+
+// Make the winners list as big as possible while every name fits, both in
+// height and in width. Up to 5 winners use one column. With 6 to 10, two
+// columns are the default, but one column is used when it gives bigger text
+// (for example on a narrow phone screen).
+function fitWinnerList(list, items, content) {
+  const box = content.parentElement.getBoundingClientRect();
+  const style = getComputedStyle(content);
+  const maxWidth = content.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+
+  // Measure every row once at 100px. All list sizes are in em, so widths
+  // scale in a straight line with the font size.
+  list.style.fontSize = '100px';
+  const rowWidthsEm = items.map((item) => {
+    const number = item.querySelector('.winner__item-number');
+    const name = item.querySelector('.winner__item-name');
+    // The name's scrollWidth includes its 0.3em glow padding on each side,
+    // which its negative margin takes back. 0.35em is the gap after the number.
+    return (number.offsetWidth + name.scrollWidth) / 100 - 0.6 + 0.35;
+  });
+
+  function sizeFor(cols) {
+    const rows = Math.ceil(items.length / cols);
+    const byHeight = (box.height * 0.6) / rows / 1.2;
+    // Width of each column is its widest row. Items fill the grid row by row.
+    let neededEm = (cols - 1) * 1.2; // column gap
+    for (let col = 0; col < cols; col++) {
+      neededEm += Math.max(...rowWidthsEm.filter((_, i) => i % cols === col));
+    }
+    const byWidth = maxWidth / neededEm;
+    return Math.min(byHeight, byWidth, cols === 1 ? 110 : 64);
+  }
+
+  let cols = 1;
+  if (items.length > 5 && sizeFor(2) >= sizeFor(1)) cols = 2;
+  list.style.setProperty('--cols', String(cols));
+  list.style.fontSize = `${Math.floor(Math.max(MIN_LIST_PX, sizeFor(cols)))}px`;
 }
 
 // Make the name as big as possible while it still fits:

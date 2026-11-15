@@ -32,11 +32,11 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** With 12 names and N = 3, Draw runs three spins (about 28 s). Each stops on a different name, each shows its banner, and each winner's segment leaves before the next spin. The summary lists the same 3 names in the same order as the winners list. About 60fps. N = 10 with 40 names also works.
   - _Requirements: 3.1–3.7, 2.2–2.4_
 
-- [ ] 5. Integration and polish
-  - [ ] 5.1 Switch between all 5 modes several times, with a draw in each. No leftover elements, styles, sounds or running animations.
-  - [ ] 5.2 Remove winner on and off. Duplicates: with `A, A, B, C` and N = 2, the round can pick both A entries, and removal takes exactly the picked entries.
-  - [ ] 5.3 Fullscreen and resize during a round.
-  - [ ] 5.4 Layout at 1920x1080, 1366x768, 768px and 360px, including the summary screen with 10 winners. Contrast.
-  - [ ] 5.5 Confirm `core/picker.js` is unchanged since the first commit.
+- [x] 5. Integration and polish
+  - [x] 5.1 Switch between all 5 modes several times, with a draw in each. No leftover elements, styles, sounds or running animations.
+  - [x] 5.2 Remove winner on and off. Duplicates: with `A, A, B, C` and N = 2, the round can pick both A entries, and removal takes exactly the picked entries.
+  - [x] 5.3 Fullscreen and resize during a round.
+  - [x] 5.4 Layout at 1920x1080, 1366x768, 768px and 360px, including the summary screen with 10 winners. Contrast.
+  - [x] 5.5 Confirm `core/picker.js` is unchanged since the first commit.
   - **Test:** Everything above works without a reload. Then commit and push.
   - _Requirements: 5.3–5.6, 2.5_
