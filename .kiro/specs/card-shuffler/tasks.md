@@ -31,11 +31,11 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** Press Shuffle. The deck splits, riffles together with interleaving cards, cuts and squares up in about 2 s, with swish sounds. Press it repeatedly: extra presses mid-shuffle are ignored. No winner appears, the history doesn't change and the list doesn't change. Performance shows about 60fps.
   - _Requirements: 2.1–2.4, 7.1–7.3, 7.6–7.8_
 
-- [ ] 5. The draw (`play`, `destroy`)
-  - [ ] 5.1 Draw timeline: shuffle, then deal into the grid, pause, lift the hero from a random slot, build-up, flip with the name written in at flip start, fade the others, hold, resolve.
-  - [ ] 5.2 Draw during a running Shuffle stops it and starts the draw.
-  - [ ] 5.3 Reduced-motion draw (about 3 s, crossfade instead of the 3D flip).
-  - [ ] 5.4 `destroy()`: kill all timelines, resolve any pending Promise, disconnect the observer, remove the elements and styles.
+- [x] 5. The draw (`play`, `destroy`)
+  - [x] 5.1 Draw timeline: shuffle, then deal into the grid, pause, lift the hero from a random slot, build-up, flip with the name written in at flip start, fade the others, hold, resolve.
+  - [x] 5.2 Draw during a running Shuffle stops it and starts the draw.
+  - [x] 5.3 Reduced-motion draw (about 3 s, crossfade instead of the 3D flip).
+  - [x] 5.4 `destroy()`: kill all timelines, resolve any pending Promise, disconnect the observer, remove the elements and styles.
   - **Test:** With 12 names, Draw runs about 9 s. The card face shows the same name as the winner screen. Before the flip, searching the page (DevTools Elements, Ctrl+F) finds no name inside the cards. Other cards fade away face down. Sounds play in time. About 60fps.
   - _Requirements: 3.1–3.5, 4.1–4.5, 5.1–5.4, 6.4, 7.4, 7.5_
 

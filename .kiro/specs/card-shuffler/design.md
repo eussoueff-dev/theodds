@@ -197,3 +197,13 @@ The rate limit becomes per sound: `tick` keeps 25 ms, and `card` gets 30 ms, so 
 - fullscreen and resize mid-draw;
 - layouts at 1920x1080, 1366x768, 768px and 360px;
 - `core/picker.js` unchanged (`git diff` against the last commit).
+
+## Performance notes (added during Task 5)
+
+Measured on the test laptop (Intel UHD 620) at 1080p:
+
+- **Pre-built spread:** the spread and the hero card are built at the moment Draw is pressed, while the stage is still, at an invisible 1% opacity, so the browser draws them once ahead of time. The reveal timeline is prepared paused and starts when the shuffle ends. This removed a 150–600 ms hitch that happened when they first appeared mid-animation.
+- **Normal decks (up to 100 entries):** each card flies on its own and is kept on the graphics card (`will-change: transform`). The cards have no shadow and no pinstripes.
+- **Big decks (over 100 entries):** flying hundreds of cards one by one dropped to 40–50fps. Instead, the whole spread grows out of the deck as one layer, with a rattle of 14 card sounds, in the same 1.45 s. Big spreads use a plain navy back with a gold edge, which is cheaper to draw. Every card still looks the same.
+- **Results:** 60fps average for 12, 40, 300 and 500 entries. The only slow frames are one at the instant Draw is pressed and one when the spread first shows.
+- **Build-up:** lengthened to 1.9 s (two float-and-glow breaths, then the shake), so the whole draw is about 8.2–8.9 s.

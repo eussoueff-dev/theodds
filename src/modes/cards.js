@@ -193,6 +193,124 @@ const CSS = `
   opacity: 0.85;
 }
 
+/* The spread: one face-down card per entry, in a grid that fills the table.
+   Column count and card size come from gridLayout() (set by JS). */
+.cards__spread {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), var(--card-w, 60px));
+  grid-auto-rows: calc(var(--card-w, 60px) / ${CARD_ASPECT});
+  gap: var(--gap, 6px);
+  justify-content: center;
+  align-content: center;
+}
+
+.cards__spread .cards__card {
+  position: relative;
+  inset: auto;
+}
+
+/* Spread cards (and the big card's back, so it matches the slot it came
+   from) are kept cheap to draw, because there can be hundreds:
+   no shadow and no pinstripes. */
+.cards__card--plain {
+  box-shadow: none;
+  background:
+    radial-gradient(circle closest-side, transparent 0 46%, var(--gold) 47% 53%, transparent 54%),
+    radial-gradient(circle closest-side, var(--gold) 0 12%, transparent 13%),
+    var(--stand);
+  background-size: 52% 52%, 52% 52%, auto;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Normal spreads: each card flies on its own, on the graphics card
+   (will-change) instead of being repainted every frame. */
+.cards__spread:not(.cards__spread--big) .cards__card {
+  will-change: transform;
+}
+
+/* Big spreads: the whole grid moves as one layer (see addBigDeal), which
+   is far cheaper than hundreds of separate cards. */
+.cards__spread--big {
+  will-change: transform, opacity;
+}
+
+/* Big decks (over 100 entries) have small cards, where the emblem is too
+   small to see. A plain navy back with a gold edge is far cheaper to draw
+   hundreds of times. Every card still looks exactly the same. */
+.cards__spread--big .cards__card {
+  background: var(--stand);
+  border-color: rgba(255, 197, 49, 0.7);
+}
+
+.cards__spread--big .cards__card::before {
+  display: none;
+}
+
+/* The big card that lifts out of the spread and flips. Centered with
+   margins, so GSAP owns its transform. Its size comes from --hero-w. */
+.cards__hero {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: var(--hero-w, 260px);
+  height: calc(var(--hero-w, 260px) / ${CARD_ASPECT});
+  margin-left: calc(var(--hero-w, 260px) / -2);
+  margin-top: calc(var(--hero-w, 260px) / ${-2 * CARD_ASPECT});
+  transform-style: preserve-3d;
+}
+
+/* The glow around the big card. Only its opacity is animated. */
+.cards__hero-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 6% / 4.3%;
+  box-shadow: 0 0 32px var(--gold-glow), 0 0 90px rgba(255, 197, 49, 0.3);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The part that turns over. */
+.cards__inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+/* The face, on the other side of the card. It stays empty until the flip starts. */
+.cards__face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12%;
+  border: 3px solid var(--gold);
+  border-radius: 6% / 4.3%;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255, 197, 49, 0.16), transparent 70%),
+    var(--night);
+  backface-visibility: hidden;
+  transform: rotateY(180deg);
+}
+
+.cards__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: calc(var(--hero-w, 260px) * 0.16);
+  line-height: 1;
+  text-align: center;
+  color: var(--gold);
+  text-shadow: 0 0 18px var(--gold-glow);
+}
+
 /* Count and Shuffle button. */
 .cards__controls {
   display: flex;
@@ -454,12 +572,235 @@ function onShuffleClick() {
   runShuffle(['riffle', 'cut'], { sound: getSound(), reducedMotion: prefersReducedMotion() });
 }
 
-// Size the deck to the table: never taller than about half the table.
+// Size everything to the table: the deck, the big card, and (during a draw)
+// the spread grid. A resize or fullscreen just changes these numbers; the
+// grid reflows and the big card stays centered.
 function resize(entries) {
   const { width, height } = entries[0].contentRect;
   if (width <= 0 || height <= 0) return;
   const deckWidth = Math.floor(Math.min(height * 0.6 * CARD_ASPECT, width * 0.3, 240));
+  const heroWidth = Math.floor(Math.min(height * 0.7 * CARD_ASPECT, width * 0.42, 340));
   table.style.setProperty('--deck-w', `${deckWidth}px`);
+  table.style.setProperty('--hero-w', `${heroWidth}px`);
+  if (spread) layoutSpread();
+}
+
+// Set the spread's grid from gridLayout(): the biggest cards that fit.
+function layoutSpread() {
+  const layout = gridLayout(spread.children.length, table.clientWidth, table.clientHeight);
+  spread.style.setProperty('--cols', String(layout.cols));
+  spread.style.setProperty('--card-w', `${layout.cardWidth}px`);
+  spread.style.setProperty('--gap', `${layout.gap}px`);
+}
+
+// ---------- The draw ----------
+
+// Invisible to the eye, but not "hidden" to the browser, so it still gets
+// drawn ahead of time. Used for the spread and the big card before they appear.
+// (0.01, not smaller: the browser skips drawing anything below 1/255.)
+const HIDDEN_BUT_DRAWN = 0.01;
+
+// Above this many entries the spread cards use the plain back (see CSS).
+const BIG_DECK = 100;
+
+// Wait for the next frame to be drawn.
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+let spread = null; // the grid of face-down cards (only during a draw)
+let hero = null; // the big card (only during a draw)
+let revealTimeline = null; // deal, lift, build-up, flip
+let finishPlay = null; // resolves the current play() Promise
+let playToken = null; // identifies the current draw; destroy() clears it
+
+// Where an element sits on the table, from layout only (ignoring any
+// transform it has right now). The deck, the spread and the hero all use
+// the table as their box, so these numbers can be compared directly.
+function layoutCenter(element) {
+  return {
+    x: element.offsetLeft + element.offsetWidth / 2,
+    y: element.offsetTop + element.offsetHeight / 2,
+    width: element.offsetWidth,
+  };
+}
+
+// Lay out n identical, nameless, face-down cards in the grid.
+function buildSpread(n) {
+  spread = document.createElement('div');
+  spread.className = n > BIG_DECK ? 'cards__spread cards__spread--big' : 'cards__spread';
+  spread.setAttribute('aria-hidden', 'true');
+  const cards = [];
+  for (let i = 0; i < n; i++) {
+    const card = document.createElement('div');
+    card.className = 'cards__card cards__card--plain';
+    cards.push(card);
+  }
+  spread.replaceChildren(...cards);
+  table.appendChild(spread);
+  layoutSpread();
+  return cards;
+}
+
+// Build the big card. Its face is empty: the name is only added when the flip starts.
+function buildHero() {
+  hero = document.createElement('div');
+  hero.className = 'cards__hero';
+  hero.setAttribute('aria-hidden', 'true');
+  hero.innerHTML = `
+    <div class="cards__hero-glow"></div>
+    <div class="cards__inner">
+      <div class="cards__card cards__card--plain cards__back"></div>
+      <div class="cards__face"><span class="cards__name"></span></div>
+    </div>
+  `;
+  table.appendChild(hero);
+  // Hidden until it lifts out of the spread. Kept at an invisible 0.001
+  // opacity rather than fully hidden, so the browser draws it once now
+  // (while the stage is still) instead of at the moment it appears.
+  gsap.set(hero, { opacity: HIDDEN_BUT_DRAWN });
+  return {
+    glow: hero.querySelector('.cards__hero-glow'),
+    inner: hero.querySelector('.cards__inner'),
+    back: hero.querySelector('.cards__back'),
+    face: hero.querySelector('.cards__face'),
+    name: hero.querySelector('.cards__name'),
+  };
+}
+
+// Deal: every card flies from the deck to its own grid slot. Each card is
+// animated *from* the deck, so once it lands its transform is zero and the
+// grid alone decides where it is.
+function addDeal(timeline, cards, sound) {
+  const deckCenter = layoutCenter(deck);
+  const n = cards.length;
+  const fromScale = deck.offsetWidth / (cards[0].offsetWidth || 1);
+
+  timeline.set(spread, { opacity: 1 }, 0); // built hidden at the start of the draw
+  timeline.to(deck, { opacity: 0, duration: 0.25 }, 0);
+  cards.forEach((card, i) => {
+    const slot = layoutCenter(card);
+    timeline.fromTo(
+      card,
+      {
+        x: deckCenter.x - slot.x,
+        y: deckCenter.y - slot.y,
+        rotation: (Math.random() - 0.5) * 24, // a natural toss; looks only
+        scale: fromScale,
+      },
+      {
+        x: 0,
+        y: 0,
+        rotation: 0,
+        scale: 1,
+        duration: 0.35,
+        ease: 'power2.out',
+        onStart: () => sound?.play('card'), // rate-limited in core/sound.js
+        immediateRender: true, // every card starts on the deck right away
+      },
+      dealDelay(i, n)
+    );
+  });
+}
+
+// Deal for big decks (over BIG_DECK entries): moving hundreds of cards one
+// by one stutters on ordinary laptops, so the whole spread bursts out of the
+// deck as one layer instead, with a rattle of card sounds. Same length.
+function addBigDeal(timeline, sound) {
+  // Grow the grid out of the deck: scaling around the deck's center starts
+  // the whole spread on top of the deck.
+  const deckCenter = layoutCenter(deck);
+
+  timeline.to(deck, { opacity: 0, duration: 0.3 }, 0);
+  timeline.fromTo(
+    spread,
+    { opacity: 0, scale: 0.12, transformOrigin: `${deckCenter.x}px ${deckCenter.y}px` },
+    { opacity: 1, scale: 1, duration: 1.45, ease: 'power3.out', immediateRender: false },
+    0
+  );
+  for (let i = 0; i < 14; i++) timeline.call(() => sound?.play('card'), null, i * 0.08);
+}
+
+// Lift, build-up and flip: the winner's card grows out of a random slot to
+// the center, floats and glows, shakes, then turns over to show the name.
+function addReveal(timeline, cards, winner, sound) {
+  const slotCard = cards[randomSlot(cards.length)]; // where it lifts from; looks only
+  const parts = buildHero();
+
+  // Lift (0.8 s): the slot empties and the big card appears over it, then grows.
+  // The start position is measured when the lift begins (not now), so a
+  // resize or fullscreen during the shuffle or deal can't put it in the wrong place.
+  const lift = timeline.duration() + 0.4; // after a short pause
+  timeline.set(slotCard, { opacity: 0 }, lift);
+  timeline.set(hero, { opacity: 1 }, lift);
+  timeline.fromTo(
+    hero,
+    {
+      x: () => layoutCenter(slotCard).x - layoutCenter(hero).x,
+      y: () => layoutCenter(slotCard).y - layoutCenter(hero).y,
+      scale: () => slotCard.offsetWidth / hero.offsetWidth,
+    },
+    { x: 0, y: 0, scale: 1, duration: 0.8, ease: 'power3.inOut', immediateRender: false },
+    lift
+  );
+  timeline.to(spread, { opacity: 0.35, duration: 0.8 }, lift);
+  timeline.call(() => sound?.play('card'), null, lift);
+
+  // Build-up (1.9 s): two slow breaths of float and glow, then a short shake.
+  const build = lift + 0.8;
+  timeline.to(hero, { scale: 1.04, duration: 0.4, ease: 'sine.inOut', yoyo: true, repeat: 3 }, build);
+  timeline.to(parts.glow, { opacity: 1, duration: 0.4, ease: 'sine.inOut', yoyo: true, repeat: 3 }, build);
+  timeline.to(hero, { rotation: 2.5, duration: 0.05, ease: 'none', yoyo: true, repeat: 5 }, build + 1.6);
+  timeline.set(hero, { rotation: 0 }, build + 1.9);
+
+  // Flip (0.8 s). The name goes into the page only now.
+  const flip = build + 1.9;
+  timeline.call(() => (parts.name.textContent = winner), null, flip);
+  timeline.to(parts.glow, { opacity: 1, duration: 0.3 }, flip);
+  timeline.to(parts.inner, { rotationY: 180, duration: 0.8, ease: 'power2.inOut' }, flip);
+  timeline.to(spread, { opacity: 0, duration: 0.6 }, flip); // the other cards fade away face down
+  timeline.call(() => sound?.play('flip'), null, flip + 0.8);
+
+  // Hold (0.6 s) before the winner screen.
+  timeline.to({}, { duration: 0.6 }, flip + 0.8);
+}
+
+// Reduced motion (about 3 s): no shuffle and no 3D turn. The spread fades
+// in, the big card fades in at the center, then its back fades into its face.
+function addCalmReveal(timeline, cards, winner, sound) {
+  const parts = buildHero();
+  gsap.set(parts.face, { rotationY: 0, opacity: 0 }); // shown by fading, not turning
+
+  timeline.to(deck, { opacity: 0, duration: 0.3 }, 0);
+  timeline.fromTo(spread, { opacity: HIDDEN_BUT_DRAWN }, { opacity: 1, duration: 0.3 }, 0);
+  timeline.call(() => sound?.play('card'), null, 0);
+  timeline.fromTo(hero, { opacity: HIDDEN_BUT_DRAWN }, { opacity: 1, duration: 0.3 }, 0.4);
+  timeline.to(spread, { opacity: 0.35, duration: 0.3 }, 0.4);
+  timeline.to(parts.glow, { opacity: 1, duration: 0.3 }, 0.4);
+
+  const reveal = 0.4 + 0.3 + 1.0;
+  timeline.call(() => (parts.name.textContent = winner), null, reveal);
+  timeline.to(parts.face, { opacity: 1, duration: 0.4 }, reveal);
+  timeline.to(parts.back, { opacity: 0, duration: 0.4 }, reveal);
+  timeline.to(spread, { opacity: 0, duration: 0.4 }, reveal);
+  timeline.call(() => sound?.play('flip'), null, reveal + 0.4);
+  timeline.to({}, { duration: 0.6 }, reveal + 0.4);
+}
+
+// Remove anything left from the last draw and show the deck again.
+function clearDraw() {
+  revealTimeline?.kill();
+  revealTimeline = null;
+  spread?.remove();
+  spread = null;
+  hero?.remove();
+  hero = null;
+  if (deck) gsap.set(deck, { opacity: 1 });
+}
+
+function endPlay() {
+  revealTimeline = null;
+  const resolve = finishPlay;
+  finishPlay = null;
+  if (resolve) resolve();
 }
 
 // ---------- Mode interface ----------
@@ -496,7 +837,9 @@ export function mount(container) {
 // main.js calls this again after the winner screen closes, which is also
 // when the Shuffle button comes back.
 export function preview(names) {
+  if (!root) return; // not mounted (for example just destroyed): nothing to show
   stopShuffle();
+  clearDraw();
   setPlaying(false);
   deckNames = names.length >= 2 ? [...names] : [];
   buildDeck(deckNames.length);
@@ -510,17 +853,60 @@ function setPlaying(on) {
   if (shuffleButton) shuffleButton.disabled = on;
 }
 
-// TEMPORARY (spec 3, Tasks 3–4): no reveal yet. Stops any shuffle, locks the
-// Shuffle button and ends straight away, so the app keeps working.
-// Task 5 replaces this with the real draw.
-export function play() {
+// The draw: shuffle, deal one card per entry, lift the winner's card out,
+// build up, and flip it to show the (already chosen) winner.
+export function play(names, winner, { sound, reducedMotion = false } = {}) {
+  if (!names.includes(winner)) {
+    return Promise.reject(new Error(`The winner "${winner}" is not in the deck.`));
+  }
+
+  // A Shuffle press in progress gives way to the draw straight away.
   stopShuffle();
+  clearDraw();
   setPlaying(true);
-  return Promise.resolve();
+  const token = {};
+  playToken = token;
+
+  return new Promise((resolve) => {
+    finishPlay = resolve;
+
+    // Build the spread now, hidden, while the stage is still. With hundreds
+    // of cards this takes a moment, and doing it here keeps it from causing
+    // a hitch in the middle of the animation. The reveal is prepared paused.
+    const cards = buildSpread(names.length);
+    gsap.set(spread, { opacity: HIDDEN_BUT_DRAWN });
+    revealTimeline = gsap.timeline({ paused: true, onComplete: endPlay });
+    if (reducedMotion) {
+      addCalmReveal(revealTimeline, cards, winner, sound);
+    } else {
+      if (names.length > BIG_DECK) addBigDeal(revealTimeline, sound);
+      else addDeal(revealTimeline, cards, sound);
+      addReveal(revealTimeline, cards, winner, sound);
+    }
+
+    (async () => {
+      // Let the browser finish drawing the new spread before anything moves.
+      await nextFrame();
+      await nextFrame();
+      if (playToken !== token) return;
+
+      // 1. Shuffle on stage (skipped with reduced motion).
+      if (!reducedMotion) await runShuffle(['riffle', 'cut', 'riffle'], { sound, reducedMotion });
+      if (playToken !== token) return; // destroyed or replaced meanwhile
+
+      // 2–5. Deal, lift, build-up, flip, hold.
+      revealTimeline.play();
+    })();
+  });
 }
 
 export function destroy() {
+  playToken = null;
   stopShuffle();
+  clearDraw();
+  // Never leave main.js waiting on a play() that can no longer finish.
+  endPlay();
+  playing = false;
   resizeObserver?.disconnect();
   resizeObserver = null;
   root?.remove();
