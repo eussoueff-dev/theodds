@@ -2,10 +2,10 @@
 
 Work one task at a time. Finish and test each task before starting the next. Each task ends with a "Test" list for the host, then a commit and push to GitHub (`origin/master`).
 
-- [ ] 1. Roulette sounds and loop control in `core/sound.js`
-  - [ ] 1.1 Generate `roll` (a seamless loop), `clack` and `drop`, the same way as the existing sounds.
-  - [ ] 1.2 `startLoop`, `setLoopRate`, `setLoopVolume` and `stopLoop`. Loop calls do nothing while sound is off. Rate-limit `clack` to one every 40 ms.
-  - [ ] 1.3 Add `--roulette-red` and `--roulette-black` to `theme.css`.
+- [x] 1. Roulette sounds and loop control in `core/sound.js`
+  - [x] 1.1 Generate `roll` (a seamless loop), `clack` and `drop`, the same way as the existing sounds.
+  - [x] 1.2 `startLoop`, `setLoopRate`, `setLoopVolume` and `stopLoop`. Loop calls do nothing while sound is off. Rate-limit `clack` to one every 40 ms.
+  - [x] 1.3 Add `--roulette-red` and `--roulette-black` to `theme.css`.
   - **Test:** All existing tests pass. Crate, Wheel and Cards sound the same as before. A temporary console hook plays each new sound and the roll loop at different speeds (removed in Task 3).
   - _Requirements: 3.1–3.5, 1.6_
 

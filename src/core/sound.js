@@ -10,6 +10,9 @@
 //   sound.play('win');    // winner screen
 //   sound.play('card');   // a card swish (Cards mode: shuffle and deal)
 //   sound.play('flip');   // a card snapping face up (Cards mode)
+//   sound.play('clack');  // roulette ball hitting a deflector or fret
+//   sound.play('drop');   // roulette ball settling in its pocket
+//   sound.startLoop('roll'); sound.setLoopRate('roll', 1.4); sound.stopLoop('roll');
 //   sound.setEnabled(false);
 
 import { Howl, Howler } from 'howler';
@@ -21,7 +24,12 @@ const SAMPLE_RATE = 44100;
 const MIN_GAP_MS = {
   tick: 25,
   card: 30,
+  clack: 40,
 };
+
+// Loop playback speed is kept in this range (1 = normal speed).
+const MIN_LOOP_RATE = 0.5;
+const MAX_LOOP_RATE = 2;
 
 // ---------- Building the sounds ----------
 
@@ -121,6 +129,67 @@ function makeFlip() {
   return normalize(samples, 0.8);
 }
 
+// The roulette ball rolling on the track: a soft rumble that pulses ten
+// times a second (the ball going round), with a faint low hum.
+// It is made to loop with no click: the end is blended into the start,
+// and the pulse and hum fit a whole number of times into the loop.
+function makeRoll() {
+  const loopLength = Math.round(SAMPLE_RATE * 1.2);
+  const blend = Math.round(SAMPLE_RATE * 0.1);
+  const raw = new Float32Array(loopLength + blend);
+  let smooth = 0;
+
+  for (let i = 0; i < raw.length; i++) {
+    const t = i / SAMPLE_RATE;
+    // Math.random is fine here: it only shapes the sound, never the result.
+    smooth += 0.08 * (Math.random() * 2 - 1 - smooth); // low-passed noise: a rumble
+    const pulse = 0.6 + 0.4 * Math.sin(2 * Math.PI * 10 * t); // 12 pulses per loop
+    const hum = Math.sin(2 * Math.PI * 120 * t) * 0.15; // 144 cycles per loop
+    raw[i] = smooth * 3 * pulse + hum * pulse;
+  }
+
+  // Blend the extra tail into the start, so the loop point is seamless.
+  const samples = raw.slice(0, loopLength);
+  for (let i = 0; i < blend; i++) {
+    const mix = i / blend;
+    samples[i] = raw[i] * mix + raw[loopLength + i] * (1 - mix);
+  }
+  return normalize(samples, 0.5);
+}
+
+// The ball hitting a deflector or a fret: a bright click and a hollow knock.
+function makeClack() {
+  const length = Math.round(SAMPLE_RATE * 0.03);
+  const samples = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const t = i / SAMPLE_RATE;
+    const click = (Math.random() * 2 - 1) * Math.exp(-t / 0.0008);
+    const bright = Math.sin(2 * Math.PI * 2400 * t) * Math.exp(-t / 0.004);
+    const knock = Math.sin(2 * Math.PI * 620 * t) * Math.exp(-t / 0.009);
+    samples[i] = click * 0.4 + bright * 0.35 + knock * 0.5;
+  }
+  return normalize(samples, 0.75);
+}
+
+// The ball settling in its pocket: a soft low thud and a tiny rattle.
+function makeDrop() {
+  const length = Math.round(SAMPLE_RATE * 0.12);
+  const samples = new Float32Array(length);
+  const rattles = [0.03, 0.055, 0.075]; // seconds: small bounces in the pocket
+
+  for (let i = 0; i < length; i++) {
+    const t = i / SAMPLE_RATE;
+    let value = Math.sin(2 * Math.PI * 90 * t) * Math.exp(-t / 0.04);
+    rattles.forEach((at, n) => {
+      if (t < at) return;
+      const local = t - at;
+      value += Math.sin(2 * Math.PI * 1500 * local) * Math.exp(-local / 0.003) * (0.35 - n * 0.1);
+    });
+    samples[i] = value;
+  }
+  return normalize(samples, 0.8);
+}
+
 // Scale the samples so the loudest point reaches `peak` (between 0 and 1).
 function normalize(samples, peak) {
   let loudest = 0;
@@ -191,10 +260,14 @@ export function createSound() {
     win: new Howl({ src: [encodeWav(makeWin())], format: ['wav'], volume: 0.9 }),
     card: new Howl({ src: [encodeWav(makeCard())], format: ['wav'], volume: 0.45, pool: 10 }),
     flip: new Howl({ src: [encodeWav(makeFlip())], format: ['wav'], volume: 0.8 }),
+    roll: new Howl({ src: [encodeWav(makeRoll())], format: ['wav'], volume: 0.5, loop: true }),
+    clack: new Howl({ src: [encodeWav(makeClack())], format: ['wav'], volume: 0.6, pool: 6 }),
+    drop: new Howl({ src: [encodeWav(makeDrop())], format: ['wav'], volume: 0.8 }),
   };
 
   let enabled = true; // sound is on by default
   const lastPlayedAt = {}; // per sound, for the MIN_GAP_MS limit
+  const loops = {}; // name -> Howler id of the looping copy that is playing
 
   return {
     // Play a sound by name ('tick', 'win', 'card' or 'flip').
@@ -212,10 +285,43 @@ export function createSound() {
       sounds[name].play();
     },
 
-    // Turn all sound on or off. Turning it off also stops anything playing.
+    // Start a looping sound (for example 'roll'). Does nothing while sound is
+    // off, or if that loop is already playing.
+    startLoop(name) {
+      if (!enabled || !sounds[name] || loops[name] !== undefined) return;
+      loops[name] = sounds[name].play();
+    },
+
+    // Change how fast a playing loop runs (1 = normal). Does nothing if it isn't playing.
+    setLoopRate(name, rate) {
+      const id = loops[name];
+      if (id === undefined) return;
+      sounds[name].rate(Math.min(MAX_LOOP_RATE, Math.max(MIN_LOOP_RATE, rate)), id);
+    },
+
+    // Change the volume of a playing loop (0 to 1). Does nothing if it isn't playing.
+    setLoopVolume(name, volume) {
+      const id = loops[name];
+      if (id === undefined) return;
+      sounds[name].volume(Math.min(1, Math.max(0, volume)), id);
+    },
+
+    // Stop a looping sound.
+    stopLoop(name) {
+      const id = loops[name];
+      if (id === undefined) return;
+      sounds[name].stop(id);
+      delete loops[name];
+    },
+
+    // Turn all sound on or off. Turning it off also stops anything playing,
+    // including loops.
     setEnabled(on) {
       enabled = Boolean(on);
-      if (!enabled) Howler.stop();
+      if (!enabled) {
+        Howler.stop();
+        for (const name of Object.keys(loops)) delete loops[name];
+      }
     },
 
     isEnabled() {
