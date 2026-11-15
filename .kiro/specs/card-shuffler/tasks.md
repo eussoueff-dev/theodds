@@ -2,9 +2,9 @@
 
 Work one task at a time. Finish and test each task before starting the next. Each task ends with a "Test" list for the host, then a commit and push to GitHub (`origin/master`).
 
-- [ ] 1. New card sounds in `core/sound.js`
-  - [ ] 1.1 Generate the `card` swish and the `flip` snap, the same way as `tick` and `win`.
-  - [ ] 1.2 Make the rate limit per sound (`tick` 25 ms, `card` 30 ms).
+- [x] 1. New card sounds in `core/sound.js`
+  - [x] 1.1 Generate the `card` swish and the `flip` snap, the same way as `tick` and `win`.
+  - [x] 1.2 Make the rate limit per sound (`tick` 25 ms, `card` 30 ms).
   - **Test:** All existing tests pass. Crate and Wheel sound the same as before. In the console, `sound.play('card')` and `sound.play('flip')` both play. (A temporary console hook is added for this and removed in Task 3.)
   - _Requirements: 2.3, 3.5, 4.4_
 

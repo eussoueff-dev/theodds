@@ -6,17 +6,22 @@
 //
 // Usage:
 //   const sound = createSound();
-//   sound.play('tick');
-//   sound.play('win');
+//   sound.play('tick');   // Crate tiles and Wheel pegs
+//   sound.play('win');    // winner screen
+//   sound.play('card');   // a card swish (Cards mode: shuffle and deal)
+//   sound.play('flip');   // a card snapping face up (Cards mode)
 //   sound.setEnabled(false);
 
 import { Howl, Howler } from 'howler';
 
 const SAMPLE_RATE = 44100;
 
-// Ticks closer together than this are skipped, so they don't blur into a buzz
-// when the strip is moving very fast.
-const MIN_TICK_GAP_MS = 25;
+// Repeats of the same sound closer together than this are skipped, so fast
+// sequences (a racing strip, 500 cards being dealt) don't blur into a buzz.
+const MIN_GAP_MS = {
+  tick: 25,
+  card: 30,
+};
 
 // ---------- Building the sounds ----------
 
@@ -70,6 +75,50 @@ function makeWin() {
   }
 
   return normalize(samples, 0.85);
+}
+
+// A soft card "swish": a burst of noise that starts bright and turns duller
+// as it fades, like a card sliding over another card.
+function makeCard() {
+  const duration = 0.12;
+  const length = Math.round(SAMPLE_RATE * duration);
+  const samples = new Float32Array(length);
+  let smooth = 0; // the noise after a simple low-pass filter
+  let previous = 0;
+
+  for (let i = 0; i < length; i++) {
+    const t = i / SAMPLE_RATE;
+    // Math.random is fine here: it only shapes the sound, never the result.
+    const noise = Math.random() * 2 - 1;
+
+    // The filter gets "heavier" over time, so the sound loses its brightness.
+    const heaviness = 0.25 + 0.6 * (t / duration);
+    smooth += (1 - heaviness) * (noise - smooth);
+    const edge = smooth - previous; // the quick changes only: removes any rumble
+    previous = smooth;
+
+    const envelope = Math.min(1, t / 0.008) * Math.exp(-t / 0.035);
+    samples[i] = (edge * 0.6 + smooth * 0.4) * envelope;
+  }
+
+  return normalize(samples, 0.6);
+}
+
+// A card snapping face up on the table: a tiny click, a short knock and a
+// low thump underneath.
+function makeFlip() {
+  const length = Math.round(SAMPLE_RATE * 0.09);
+  const samples = new Float32Array(length);
+
+  for (let i = 0; i < length; i++) {
+    const t = i / SAMPLE_RATE;
+    const click = (Math.random() * 2 - 1) * Math.exp(-t / 0.0012);
+    const knock = Math.sin(2 * Math.PI * 900 * t) * Math.exp(-t / 0.012);
+    const thump = Math.sin(2 * Math.PI * 110 * t) * Math.exp(-t / 0.035);
+    samples[i] = click * 0.5 + knock * 0.35 + thump * 0.6;
+  }
+
+  return normalize(samples, 0.8);
 }
 
 // Scale the samples so the loudest point reaches `peak` (between 0 and 1).
@@ -127,23 +176,27 @@ export function encodeWav(samples, sampleRate = SAMPLE_RATE) {
 
 export function createSound() {
   const sounds = {
-    // pool: how many ticks can overlap at once.
+    // pool: how many copies of a sound can overlap at once.
     tick: new Howl({ src: [encodeWav(makeTick())], format: ['wav'], volume: 0.5, pool: 12 }),
     win: new Howl({ src: [encodeWav(makeWin())], format: ['wav'], volume: 0.9 }),
+    card: new Howl({ src: [encodeWav(makeCard())], format: ['wav'], volume: 0.45, pool: 10 }),
+    flip: new Howl({ src: [encodeWav(makeFlip())], format: ['wav'], volume: 0.8 }),
   };
 
   let enabled = true; // sound is on by default
-  let lastTickAt = 0;
+  const lastPlayedAt = {}; // per sound, for the MIN_GAP_MS limit
 
   return {
-    // Play a sound by name ('tick' or 'win'). Does nothing while sound is off.
+    // Play a sound by name ('tick', 'win', 'card' or 'flip').
+    // Does nothing while sound is off.
     play(name) {
       if (!enabled || !sounds[name]) return;
 
-      if (name === 'tick') {
+      const gap = MIN_GAP_MS[name];
+      if (gap) {
         const now = performance.now();
-        if (now - lastTickAt < MIN_TICK_GAP_MS) return;
-        lastTickAt = now;
+        if (now - (lastPlayedAt[name] ?? -Infinity) < gap) return;
+        lastPlayedAt[name] = now;
       }
 
       sounds[name].play();

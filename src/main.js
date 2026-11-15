@@ -58,6 +58,10 @@ let isDrawing = false;
 const sound = createSound();
 const history = createHistory();
 
+// TEMPORARY (spec 3, Task 1): lets the host try the new sounds from the console,
+// e.g. sound.play('card'). Removed in spec 3, Task 3.
+window.sound = sound;
+
 // The mode module that is currently mounted on the stage.
 let currentMode = null;
 
