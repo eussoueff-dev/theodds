@@ -23,12 +23,12 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** Switch to Multi-pick. You see "3 winners this round", the wheel with every name, and the − 3 winners + control. With 3 names the maximum is 2; with 2 names it's 1, with both buttons limited. N never goes above 10. Removing names lowers N automatically. The wheel stays sharp when resized.
   - _Requirements: 1.1–1.5, 5.6_
 
-- [ ] 4. The round (`playRound`, `destroy`)
-  - [ ] 4.1 Spins: the first one 9 s, later ones 5 s, with the crawl, ticks and flapper, each stopping on its pick.
-  - [ ] 4.2 Highlight, the "Winner i of N" banner and the counter.
-  - [ ] 4.3 Removal: paint the next wheel, cross-fade, swap, keeping the rotation.
-  - [ ] 4.4 Reduced motion: 3 s spins, a 1.2 s banner, a quick fade.
-  - [ ] 4.5 `destroy()`: kill everything, resolve any pending Promise, remove the elements and styles.
+- [x] 4. The round (`playRound`, `destroy`)
+  - [x] 4.1 Spins: the first one 9 s, later ones 5 s, with the crawl, ticks and flapper, each stopping on its pick.
+  - [x] 4.2 Highlight, the "Winner i of N" banner and the counter.
+  - [x] 4.3 Removal: paint the next wheel, cross-fade, swap, keeping the rotation.
+  - [x] 4.4 Reduced motion: 3 s spins, a 1.2 s banner, a quick fade.
+  - [x] 4.5 `destroy()`: kill everything, resolve any pending Promise, remove the elements and styles.
   - **Test:** With 12 names and N = 3, Draw runs three spins (about 28 s). Each stops on a different name, each shows its banner, and each winner's segment leaves before the next spin. The summary lists the same 3 names in the same order as the winners list. About 60fps. N = 10 with 40 names also works.
   - _Requirements: 3.1–3.7, 2.2–2.4_
 

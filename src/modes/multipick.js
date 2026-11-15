@@ -194,7 +194,7 @@ const CSS = `
   background: rgba(6, 9, 20, 0.92);
   box-shadow: 0 0 30px var(--gold-glow);
   font-family: var(--font-display);
-  font-size: calc(var(--wheel, 600px) * 0.032);
+  font-size: max(16px, calc(var(--wheel, 600px) * 0.038));
   text-align: center;
   opacity: 0;
   pointer-events: none;
@@ -310,6 +310,7 @@ let lastKickAt = 0;
 let roundToken = null; // identifies the running round; destroy() clears it
 let finishRound = null; // resolves the current playRound() Promise
 const pendingWaits = new Set(); // resolvers of animations being waited on
+const runningAnimations = new Set(); // the round's spins and timelines, so destroy() can stop them
 
 // ---------- Drawing ----------
 
@@ -472,9 +473,11 @@ function waitFor(animation) {
   return new Promise((resolve) => {
     const done = () => {
       pendingWaits.delete(done);
+      runningAnimations.delete(animation);
       resolve();
     };
     pendingWaits.add(done);
+    runningAnimations.add(animation);
     animation.eventCallback('onComplete', done);
   });
 }
@@ -627,6 +630,8 @@ function endRound() {
 
 export function destroy() {
   roundToken = null;
+  for (const animation of runningAnimations) animation.kill();
+  runningAnimations.clear();
   if (root) gsap.killTweensOf([disc, flapper, banner, faceCanvas, nextCanvas, shadeCanvas]);
   for (const done of [...pendingWaits]) done(); // let the round loop see it should stop
   endRound(); // never leave main.js waiting
