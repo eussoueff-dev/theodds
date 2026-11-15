@@ -111,7 +111,7 @@ Distances are fractions of the wheel's radius, so a resize never moves the ball 
 | 8.3 – 9.8 s | 0.56 | rides with the rotor while it slows |
 | 9.8 s | | highlight the pocket (0.35 s), hold 0.6 s, resolve (about 10.8 s total) |
 
-`ballPlan(random)` returns these keyframes, with the deflector time, the number of hops and their sizes chosen with `Math.random()`. It is a pure function, and the tests check that it always ends at the pocket ring at capture time with zero wobble.
+`ballPlan(random)` returns these keyframes (read at any moment with `valueAt(keys, t)`, which eases smoothly between them), with the deflector time, the number of hops and their sizes chosen with `Math.random()`. It is a pure function, and the tests check that it always ends at the pocket ring at capture time with zero wobble.
 
 ### Reduced motion (about 3 s)
 

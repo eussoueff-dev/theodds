@@ -9,11 +9,11 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** All existing tests pass. Crate, Wheel and Cards sound the same as before. A temporary console hook plays each new sound and the roll loop at different speeds (removed in Task 3).
   - _Requirements: 3.1–3.5, 1.6_
 
-- [ ] 2. Pure helpers, with unit tests
-  - [ ] 2.1 `buildPockets(names, winner, random)` and `pocketColor(i)`.
-  - [ ] 2.2 `relativeTravel(start, target, minTurns)`.
-  - [ ] 2.3 `ballPlan(random)`: keyframes for the ball's distance from the center, the wobble and the hit times.
-  - [ ] 2.4 `src/modes/roulette.test.js` covering every case in the design's testing strategy, including the 10,000-spin capture check.
+- [x] 2. Pure helpers, with unit tests
+  - [x] 2.1 `buildPockets(names, winner, random)` and `pocketColor(i)`.
+  - [x] 2.2 `relativeTravel(start, target, minTurns)`.
+  - [x] 2.3 `ballPlan(random)`: keyframes for the ball's distance from the center, the wobble and the hit times.
+  - [x] 2.4 `src/modes/roulette.test.js` covering every case in the design's testing strategy, including the 10,000-spin capture check.
   - **Test:** `npm test` passes the new Roulette tests and all the old ones.
   - _Requirements: 1.2, 1.3, 1.6, 2.3–2.5, 2.7, 4.1–4.5_
 
