@@ -578,8 +578,10 @@ function onShuffleClick() {
 function resize(entries) {
   const { width, height } = entries[0].contentRect;
   if (width <= 0 || height <= 0) return;
-  const deckWidth = Math.floor(Math.min(height * 0.6 * CARD_ASPECT, width * 0.3, 240));
-  const heroWidth = Math.floor(Math.min(height * 0.7 * CARD_ASPECT, width * 0.42, 340));
+  // Narrow (phone) tables give the deck and the big card more of their width.
+  const narrow = width < 600;
+  const deckWidth = Math.floor(Math.min(height * 0.6 * CARD_ASPECT, width * (narrow ? 0.45 : 0.3), 240));
+  const heroWidth = Math.floor(Math.min(height * 0.7 * CARD_ASPECT, width * (narrow ? 0.6 : 0.42), 340));
   table.style.setProperty('--deck-w', `${deckWidth}px`);
   table.style.setProperty('--hero-w', `${heroWidth}px`);
   if (spread) layoutSpread();
@@ -670,22 +672,27 @@ function buildHero() {
 // animated *from* the deck, so once it lands its transform is zero and the
 // grid alone decides where it is.
 function addDeal(timeline, cards, sound) {
-  const deckCenter = layoutCenter(deck);
   const n = cards.length;
-  const fromScale = deck.offsetWidth / (cards[0].offsetWidth || 1);
 
-  timeline.set(spread, { opacity: 1 }, 0); // built hidden at the start of the draw
+  // At the moment the deal starts, stack every card on the deck. Positions
+  // are measured then (not earlier), so a resize or fullscreen during the
+  // shuffle can't make the cards fly from the wrong place.
+  timeline.set(
+    cards,
+    {
+      x: (i, card) => layoutCenter(deck).x - layoutCenter(card).x,
+      y: (i, card) => layoutCenter(deck).y - layoutCenter(card).y,
+      rotation: () => (Math.random() - 0.5) * 24, // a natural toss; looks only
+      scale: (i, card) => deck.offsetWidth / (card.offsetWidth || 1),
+    },
+    0
+  );
+  timeline.set(spread, { opacity: 1 }, 0); // built nearly invisible at the start of the draw
   timeline.to(deck, { opacity: 0, duration: 0.25 }, 0);
+
   cards.forEach((card, i) => {
-    const slot = layoutCenter(card);
-    timeline.fromTo(
+    timeline.to(
       card,
-      {
-        x: deckCenter.x - slot.x,
-        y: deckCenter.y - slot.y,
-        rotation: (Math.random() - 0.5) * 24, // a natural toss; looks only
-        scale: fromScale,
-      },
       {
         x: 0,
         y: 0,
@@ -694,7 +701,6 @@ function addDeal(timeline, cards, sound) {
         duration: 0.35,
         ease: 'power2.out',
         onStart: () => sound?.play('card'), // rate-limited in core/sound.js
-        immediateRender: true, // every card starts on the deck right away
       },
       dealDelay(i, n)
     );
@@ -706,13 +712,13 @@ function addDeal(timeline, cards, sound) {
 // deck as one layer instead, with a rattle of card sounds. Same length.
 function addBigDeal(timeline, sound) {
   // Grow the grid out of the deck: scaling around the deck's center starts
-  // the whole spread on top of the deck.
-  const deckCenter = layoutCenter(deck);
+  // the whole spread on top of the deck. Measured when the deal starts.
+  const deckOrigin = () => `${layoutCenter(deck).x}px ${layoutCenter(deck).y}px`;
 
   timeline.to(deck, { opacity: 0, duration: 0.3 }, 0);
   timeline.fromTo(
     spread,
-    { opacity: 0, scale: 0.12, transformOrigin: `${deckCenter.x}px ${deckCenter.y}px` },
+    { opacity: 0, scale: 0.12, transformOrigin: deckOrigin },
     { opacity: 1, scale: 1, duration: 1.45, ease: 'power3.out', immediateRender: false },
     0
   );

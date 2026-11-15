@@ -39,12 +39,12 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** With 12 names, Draw runs about 9 s. The card face shows the same name as the winner screen. Before the flip, searching the page (DevTools Elements, Ctrl+F) finds no name inside the cards. Other cards fade away face down. Sounds play in time. About 60fps.
   - _Requirements: 3.1–3.5, 4.1–4.5, 5.1–5.4, 6.4, 7.4, 7.5_
 
-- [ ] 6. Integration and polish
-  - [ ] 6.1 Switch Crate, Wheel and Cards several times, with a draw in each. No leftover elements, styles or running animations.
-  - [ ] 6.2 Duplicates and removal: with `A, A, B, C` and remove winner on, one A is removed and the deck count updates.
-  - [ ] 6.3 Fullscreen and resize during a draw: the grid reflows, the hero stays centered and the reveal finishes correctly.
-  - [ ] 6.4 Layout at 1920x1080, 1366x768, 768px and 360px. Contrast of the card face and back.
-  - [ ] 6.5 Size runs: 2, 40, 300 and 500 entries. About 60fps up to 300, and 500 completes correctly.
-  - [ ] 6.6 Confirm `core/picker.js` is unchanged since the last commit.
+- [x] 6. Integration and polish
+  - [x] 6.1 Switch Crate, Wheel and Cards several times, with a draw in each. No leftover elements, styles or running animations.
+  - [x] 6.2 Duplicates and removal: with `A, A, B, C` and remove winner on, one A is removed and the deck count updates.
+  - [x] 6.3 Fullscreen and resize during a draw: the grid reflows, the hero stays centered and the reveal finishes correctly.
+  - [x] 6.4 Layout at 1920x1080, 1366x768, 768px and 360px. Contrast of the card face and back.
+  - [x] 6.5 Size runs: 2, 40, 300 and 500 entries. About 60fps up to 300, and 500 completes correctly.
+  - [x] 6.6 Confirm `core/picker.js` is unchanged since the last commit.
   - **Test:** Everything above works without a reload. Then commit and push.
   - _Requirements: 3.2, 3.4, 3.6, 5.5, 6.2, 6.3, 6.5_
