@@ -16,10 +16,10 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** All Wheel tests pass. Wheel mode looks the same with 0, 12, 40 and 200 names, and a Wheel draw works as before.
   - _Requirements: 5.2_
 
-- [ ] 3. Multi-pick waiting state
-  - [ ] 3.1 Pure helpers (`maxWinners`, `clampWinners`, `winnersLabel`, `spinPlan`, `removeEntry`) and `src/modes/multipick.test.js`.
-  - [ ] 3.2 `mount`, `preview` and styles: the counter, the wheel (via `paintWheelFace`), the pointer, the flapper and the glow, plus `ResizeObserver` sizing.
-  - [ ] 3.3 The N control on the stage: − and + with their limits, the label, `roundSize()`.
+- [x] 3. Multi-pick waiting state
+  - [x] 3.1 Pure helpers (`maxWinners`, `clampWinners`, `winnersLabel`, `spinPlan`, `removeEntry`) and `src/modes/multipick.test.js`.
+  - [x] 3.2 `mount`, `preview` and styles: the counter, the wheel (via `paintWheelFace`), the pointer, the flapper and the glow, plus `ResizeObserver` sizing.
+  - [x] 3.3 The N control on the stage: − and + with their limits, the label, `roundSize()`.
   - **Test:** Switch to Multi-pick. You see "3 winners this round", the wheel with every name, and the − 3 winners + control. With 3 names the maximum is 2; with 2 names it's 1, with both buttons limited. N never goes above 10. Removing names lowers N automatically. The wheel stays sharp when resized.
   - _Requirements: 1.1–1.5, 5.6_
 
