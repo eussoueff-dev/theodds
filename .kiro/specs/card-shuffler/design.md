@@ -8,7 +8,7 @@ Cards is a new file, `src/modes/cards.js`, that follows the mode interface: `mou
 |---|---|
 | `src/modes/cards.js` | New. The mode, its pure helpers, its styles and its Shuffle button. |
 | `src/modes/cards.test.js` | New. Unit tests for the helpers. |
-| `src/core/sound.js` | Two new generated sounds, `card` and `flip`, and a per-sound rate limit. `tick` and `win` don't change. |
+| `src/core/sound.js` | Two new generated sounds, `card` and `flip`, and a per-sound rate limit. `tick` and `win` don't change. A shared helper, `getSound()`, so the Shuffle button (which runs outside `play`) uses the same sound helper and the same on/off toggle as `main.js`. |
 | `src/main.js` | One `MODES` line. |
 | `core/picker.js` | **No change.** |
 

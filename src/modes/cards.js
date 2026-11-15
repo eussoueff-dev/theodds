@@ -1,6 +1,9 @@
 // Cards mode: a deck of face-down cards is shuffled, spread out with one card
 // per entry, and the winner's card lifts out and flips over.
 //
+// The Shuffle button ("ask the dealer to shuffle") only plays an animation of
+// the waiting deck. It never calls the picker or touches the name list.
+//
 // FAIRNESS: this mode never chooses anyone. It receives the winner that
 // core/picker.js has already chosen. The spread cards are identical and
 // nameless; the winner's name is only written into the page when the flip
@@ -12,6 +15,9 @@
 //   preview(names)                 optional: show the waiting deck for this list
 //   play(names, winner, options) -> Promise, resolves when the reveal ends
 //   destroy()
+
+import { gsap } from 'gsap';
+import { getSound } from '../core/sound.js';
 
 // ---------- Settings ----------
 
@@ -74,17 +80,21 @@ export function cardsLabel(n) {
   return n < 2 ? '' : `${n} cards`;
 }
 
+// Where to split a stack of `count` cards for a riffle: near the middle,
+// give or take one card. Cards below the split form the lower half.
+export function riffleSplit(count, random = Math.random) {
+  const nudge = Math.floor(random() * 3) - 1; // -1, 0 or 1
+  return Math.min(count - 1, Math.max(1, Math.floor(count / 2) + nudge));
+}
+
 // The new order of a stack of `count` cards after one riffle shuffle.
 // Cards are numbered from the bottom of the stack (0) to the top.
-// The stack is split near the middle into two halves; then cards drop from
+// The stack is split into two halves (at `split`); then cards drop from
 // alternating halves, one or two at a time, like a real riffle.
 // Returns the card numbers in their new order, bottom first.
-export function riffleOrder(count, random = Math.random) {
+export function riffleOrder(count, random = Math.random, split = riffleSplit(count, random)) {
   if (count < 2) return Array.from({ length: count }, (_, i) => i);
 
-  // Split near the middle, give or take one card.
-  const nudge = Math.floor(random() * 3) - 1; // -1, 0 or 1
-  const split = Math.min(count - 1, Math.max(1, Math.floor(count / 2) + nudge));
   const halves = [
     Array.from({ length: split }, (_, i) => i),
     Array.from({ length: count - split }, (_, i) => split + i),
@@ -259,23 +269,189 @@ let shuffleButton = null;
 let resizeObserver = null;
 
 let deckNames = []; // the list the deck stands for (empty = placeholder)
+let shuffleTimeline = null; // the running shuffle, if any
+let shuffling = false;
+let playing = false; // true during a draw
 
 // ---------- Waiting deck ----------
 
-// Rebuild the stack with the right number of cards, offset upward a little
-// each so the deck has visible thickness, with tiny random tilts.
+// How high card number i sits in a neat stack (bottom card is 0).
+const STACK_STEP = 0.9;
+const stackY = (i) => -i * STACK_STEP;
+
+// A small natural-looking tilt for a card in the stack. The top card is
+// straight. Math.random only affects looks.
+const stackTilt = (i, count) => (i === count - 1 ? 0 : (Math.random() - 0.5) * 3);
+
+// The deck's cards, bottom first. The page order is the stacking order:
+// later cards are drawn on top.
+const deckCards = () => [...deck.children];
+
+// Rebuild the stack with the right number of cards.
 function buildDeck(n) {
   const cards = [];
   const count = deckCount(n);
   for (let i = 0; i < count; i++) {
     const card = document.createElement('div');
     card.className = 'cards__card';
-    // Bottom card first. Math.random only adds a natural-looking tilt.
-    const tilt = i === count - 1 ? 0 : (Math.random() - 0.5) * 3;
-    card.style.transform = `translateY(${-i * 0.9}px) rotate(${tilt}deg)`;
+    gsap.set(card, { x: 0, y: stackY(i), rotation: stackTilt(i, count) });
     cards.push(card);
   }
   deck.replaceChildren(...cards);
+}
+
+// Put every card straight back into a neat stack, at once.
+function squareUpNow() {
+  const cards = deckCards();
+  cards.forEach((card, i) => gsap.set(card, { x: 0, y: stackY(i), rotation: stackTilt(i, cards.length) }));
+}
+
+// ---------- Shuffle ----------
+
+// One riffle (about 1 s): split the stack into two halves that slide apart,
+// then drop cards back into the middle from alternating halves, then square up.
+// Each card goes on top of the pile as it lands, so the halves really interleave.
+function addRiffle(timeline, sound) {
+  const cards = deckCards();
+  const count = cards.length;
+  if (count < 2) return;
+
+  const width = cards[0].offsetWidth;
+  const split = riffleSplit(count);
+  const order = riffleOrder(count, Math.random, split);
+  const dropStagger = 0.5 / count;
+
+  // Split: the lower half to the left, the upper half to the right.
+  const start = timeline.duration();
+  cards.forEach((card, i) => {
+    const left = i < split;
+    timeline.to(
+      card,
+      { x: (left ? -0.62 : 0.62) * width, rotation: left ? -7 : 7, duration: 0.25, ease: 'power2.out' },
+      start
+    );
+  });
+  timeline.call(() => sound?.play('card'), null, start);
+
+  // Drop: in riffle order, each card slides into the middle onto the pile.
+  const dropStart = start + 0.28;
+  order.forEach((cardNumber, position) => {
+    const card = cards[cardNumber];
+    const at = dropStart + position * dropStagger;
+    timeline.call(
+      () => {
+        deck.appendChild(card); // now on top of everything dropped so far
+        if (position % 3 === 0) sound?.play('card');
+      },
+      null,
+      at
+    );
+    timeline.to(
+      card,
+      { x: 0, y: stackY(position), rotation: stackTilt(position, count), duration: 0.14, ease: 'power1.in' },
+      at
+    );
+  });
+
+  // Square up: a quick tap of the deck to straighten it.
+  const squareAt = dropStart + 0.5 + 0.14;
+  timeline.to(cards, { y: (i) => stackY(order.indexOf(i)) - 3, duration: 0.07, ease: 'power1.out' }, squareAt);
+  timeline.to(cards, { y: (i) => stackY(order.indexOf(i)), duration: 0.08, ease: 'power1.in' }, squareAt + 0.07);
+}
+
+// One cut (about 0.6 s): the top half lifts off to the side, drops behind
+// the bottom half, and slides back in underneath it.
+function addCut(timeline, sound) {
+  const cards = deckCards();
+  const count = cards.length;
+  if (count < 2) return;
+
+  const width = cards[0].offsetWidth;
+  const cutAt = Math.max(1, Math.round(count * (0.4 + Math.random() * 0.2)));
+  const top = cards.slice(cutAt);
+  const bottom = cards.slice(0, cutAt);
+  const newOrder = [...top, ...bottom]; // the top half ends up underneath
+
+  const start = timeline.duration() + 0.05;
+  timeline.call(() => sound?.play('card'), null, start);
+  timeline.to(top, { x: 0.7 * width, y: '-=14', rotation: 4, duration: 0.22, ease: 'power2.out' }, start);
+
+  // Behind the bottom half: move those cards to the start of the page order.
+  timeline.call(() => deck.prepend(...top), null, start + 0.24);
+  timeline.call(() => sound?.play('card'), null, start + 0.26);
+  timeline.to(
+    newOrder,
+    {
+      x: 0,
+      y: (i) => stackY(i),
+      rotation: (i) => stackTilt(i, count),
+      duration: 0.28,
+      ease: 'power2.inOut',
+    },
+    start + 0.26
+  );
+}
+
+// Reduced motion: one gentle squeeze and settle (about 0.5 s), no reordering.
+function addSettle(timeline, sound) {
+  const cards = deckCards();
+  timeline.call(() => sound?.play('card'), null, 0);
+  timeline.to(cards, { y: 0, duration: 0.2, ease: 'power1.out' }, 0);
+  timeline.to(cards, { y: (i) => stackY(i), duration: 0.3, ease: 'power1.inOut' }, 0.2);
+}
+
+const STEPS = { riffle: addRiffle, cut: addCut, settle: addSettle };
+
+let currentRun = null; // the shuffle that is running now (a stopped one sees it changed)
+let finishStep = null; // ends the step that is playing right now (used by stopShuffle)
+
+// Play a shuffle made of steps, for example ['riffle', 'cut', 'riffle'].
+// Each step is built when it starts, because it works on the order the
+// previous step left behind. Resolves when the shuffle ends or is stopped.
+async function runShuffle(steps, { sound, reducedMotion }) {
+  stopShuffle();
+  shuffling = true;
+  const run = {}; // identifies this shuffle, so a stopped one can tell
+  currentRun = run;
+
+  for (const name of reducedMotion ? ['settle'] : steps) {
+    if (currentRun !== run) return; // stopped
+    await new Promise((resolve) => {
+      finishStep = resolve;
+      shuffleTimeline = gsap.timeline({ onComplete: resolve });
+      STEPS[name](shuffleTimeline, sound);
+      shuffleTimeline.to({}, { duration: 0.01 }); // never empty, so it always completes
+    });
+  }
+
+  if (currentRun === run) {
+    currentRun = null;
+    shuffleTimeline = null;
+    finishStep = null;
+    shuffling = false;
+  }
+}
+
+// Stop a running shuffle straight away and leave a neat stack.
+function stopShuffle() {
+  if (!shuffling) return;
+  currentRun = null;
+  shuffleTimeline?.kill();
+  shuffleTimeline = null;
+  finishStep?.(); // let the stopped shuffle finish its loop
+  finishStep = null;
+  shuffling = false;
+  squareUpNow();
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// "Ask the dealer to shuffle." Only an animation: no winner is chosen or changed.
+function onShuffleClick() {
+  if (shuffling || playing) return; // presses during a shuffle or a draw are ignored
+  runShuffle(['riffle', 'cut'], { sound: getSound(), reducedMotion: prefersReducedMotion() });
 }
 
 // Size the deck to the table: never taller than about half the table.
@@ -310,26 +486,41 @@ export function mount(container) {
   deckNames = [];
   buildDeck(0);
   container.replaceChildren(root);
+  shuffleButton.addEventListener('click', onShuffleClick);
 
   resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(table);
 }
 
 // Show the waiting deck for this list. Never picks or stores a winner.
+// main.js calls this again after the winner screen closes, which is also
+// when the Shuffle button comes back.
 export function preview(names) {
+  stopShuffle();
+  setPlaying(false);
   deckNames = names.length >= 2 ? [...names] : [];
   buildDeck(deckNames.length);
   countEl.textContent = cardsLabel(deckNames.length);
 }
 
-// TEMPORARY (spec 3, Task 3): no reveal yet. Shows the list and ends
-// straight away, so the app keeps working. The real draw arrives in Task 5.
-export function play(names) {
-  preview(names);
+// The Shuffle button is locked from the start of a draw until the next
+// preview() (after the winner screen closes).
+function setPlaying(on) {
+  playing = on;
+  if (shuffleButton) shuffleButton.disabled = on;
+}
+
+// TEMPORARY (spec 3, Tasks 3–4): no reveal yet. Stops any shuffle, locks the
+// Shuffle button and ends straight away, so the app keeps working.
+// Task 5 replaces this with the real draw.
+export function play() {
+  stopShuffle();
+  setPlaying(true);
   return Promise.resolve();
 }
 
 export function destroy() {
+  stopShuffle();
   resizeObserver?.disconnect();
   resizeObserver = null;
   root?.remove();

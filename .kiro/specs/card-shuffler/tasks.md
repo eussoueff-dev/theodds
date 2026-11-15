@@ -24,10 +24,10 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** Switch to Cards. You see a neat face-down deck. With 0–1 names there is no count. Type names and "N cards" updates. Resizing keeps the deck centered and in proportion. Crate and Wheel still work.
   - _Requirements: 1.1–1.5, 6.1, 7.1_
 
-- [ ] 4. Shuffle (button and shared timeline)
-  - [ ] 4.1 `shuffleTimeline(cuts)` with riffle and cut steps, and card sounds.
-  - [ ] 4.2 Shuffle button behavior: presses during a shuffle are ignored, and it is disabled during a draw.
-  - [ ] 4.3 Reduced-motion shuffle (about 0.5 s).
+- [x] 4. Shuffle (button and shared timeline)
+  - [x] 4.1 `shuffleTimeline(cuts)` with riffle and cut steps, and card sounds.
+  - [x] 4.2 Shuffle button behavior: presses during a shuffle are ignored, and it is disabled during a draw.
+  - [x] 4.3 Reduced-motion shuffle (about 0.5 s).
   - **Test:** Press Shuffle. The deck splits, riffles together with interleaving cards, cuts and squares up in about 2 s, with swish sounds. Press it repeatedly: extra presses mid-shuffle are ignored. No winner appears, the history doesn't change and the list doesn't change. Performance shows about 60fps.
   - _Requirements: 2.1–2.4, 7.1–7.3, 7.6–7.8_
 

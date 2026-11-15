@@ -16,7 +16,7 @@ import '@fontsource/barlow/700.css';
 import './styles/theme.css';
 
 import { parseNames, parseCsv, pickWinner, removeAt, createHistory } from './core/picker.js';
-import { createSound } from './core/sound.js';
+import { getSound } from './core/sound.js';
 import { showWinner } from './core/winner.js';
 
 // ---------- Modes ----------
@@ -56,7 +56,7 @@ let names = [];
 // True from the moment Draw is pressed until the winner screen is closed.
 let isDrawing = false;
 
-const sound = createSound();
+const sound = getSound(); // the shared helper, also used by the Cards Shuffle button
 const history = createHistory();
 
 // The mode module that is currently mounted on the stage.

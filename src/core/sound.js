@@ -174,6 +174,16 @@ export function encodeWav(samples, sampleRate = SAMPLE_RATE) {
 
 // ---------- The sound helper ----------
 
+// The one sound helper the whole app shares, so the Sound on/off toggle
+// applies everywhere. It is created the first time it is asked for.
+// main.js passes it to modes in play(options); a mode that needs sound
+// outside a draw (like the Cards Shuffle button) can call getSound().
+let shared = null;
+export function getSound() {
+  if (!shared) shared = createSound();
+  return shared;
+}
+
 export function createSound() {
   const sounds = {
     // pool: how many copies of a sound can overlap at once.
