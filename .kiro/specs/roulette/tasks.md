@@ -26,13 +26,13 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** Switch to Roulette. You see the bowl, the gold deflectors, 36 red and black pockets with names, the ball on the track and "Place your bets". With 0–1 names the pockets are blank. With 12 names every name appears 3 times, never side by side. With 100 names there are 36 different names. The wheel stays sharp and round when resized. The other modes still work.
   - _Requirements: 1.1–1.10, 5.1, 5.5_
 
-- [ ] 4. The spin (`play`, `destroy`)
-  - [ ] 4.1 Rotor tween, the ball's relative angle with `relativeTravel` and `power3.out`, the wobble, and the distance keyframes from `ballPlan`, all in one GSAP timeline.
-  - [ ] 4.2 The all-at-once relabel for 36 or more names.
-  - [ ] 4.3 Sounds: the roll loop with its rate following the ball, a clack on every hit, the drop at capture. Croupier calls.
-  - [ ] 4.4 Highlight and hold, then resolve.
-  - [ ] 4.5 Reduced motion (about 3 s).
-  - [ ] 4.6 `destroy()`: kill everything, stop the loop, resolve any pending Promise, remove the elements and styles.
+- [x] 4. The spin (`play`, `destroy`)
+  - [x] 4.1 Rotor tween, the ball's relative angle with `relativeTravel` and `power3.out`, the wobble, and the distance keyframes from `ballPlan`, all in one GSAP timeline.
+  - [x] 4.2 The all-at-once relabel for 36 or more names.
+  - [x] 4.3 Sounds: the roll loop with its rate following the ball, a clack on every hit, the drop at capture. Croupier calls.
+  - [x] 4.4 Highlight and hold, then resolve.
+  - [x] 4.5 Reduced motion (about 3 s).
+  - [x] 4.6 `destroy()`: kill everything, stop the loop, resolve any pending Promise, remove the elements and styles.
   - **Test:** With 12 names, 5 spins of about 10.8 s each. The ball races, drops with "No more bets", clacks off a deflector and over frets, then rides in a pocket while the rotor coasts. That pocket shows the winner-screen name. Sounds follow the ball. About 60fps. With 100 names, all pockets relabel together at the start. Sound off mid-spin silences it at once.
   - _Requirements: 2.1–2.10, 3.1–3.4, 4.1–4.5_
 

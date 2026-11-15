@@ -596,6 +596,7 @@ function resize(entries) {
   wheel.style.setProperty('--ball', `${Math.max(8, Math.round(size * 0.034))}px`);
   drawBowl();
   drawFace();
+  if (highlighted !== null) drawShade(highlighted);
   placeBall(ballAngle, ballRadius); // the ball keeps its place at the new size
 }
 
@@ -650,19 +651,239 @@ export function preview(names) {
     pockets = buildPockets(names).pockets;
   }
   previewNames = [...names];
+  clearShade();
   drawFace();
-  placeBall(ballAngle, TRACK_RADIUS);
+
+  // After a spin, the croupier takes the ball out of the pocket and puts it
+  // back on the track (a short glide, unless it is already there).
+  if (ballRadius < TRACK_RADIUS - 0.001) {
+    const glide = { rho: ballRadius };
+    gsap.to(glide, {
+      rho: TRACK_RADIUS,
+      duration: 0.6,
+      ease: 'power2.inOut',
+      onUpdate: () => placeBall(ballAngle, glide.rho),
+    });
+  } else {
+    placeBall(ballAngle, TRACK_RADIUS);
+  }
+
   callEl.textContent = 'Place your bets';
-  gsap.set(callEl, { opacity: 1 });
+  gsap.to(callEl, { opacity: 1, duration: 0.3 });
 }
 
-// TEMPORARY (spec 4, Task 3): no spin yet. Ends straight away, so the app
-// keeps working. Task 4 replaces this with the real spin.
-export function play() {
-  return Promise.resolve();
+// ---------- The spin ----------
+
+const ROTOR_TURNS = 3; // the rotor turns this far clockwise during a spin
+const ROTOR_STOP_AT = 9.8; // seconds: the rotor comes to rest
+const HOLD_SECONDS = 0.6; // pause on the highlighted pocket before the winner screen
+
+// Reduced motion: short and calm.
+const CALM = { rotorTurns: 1, rotorStopAt: 2.4, captureAt: 2.2, ballTurns: 2 };
+
+const rotorEase = gsap.parseEase('power2.out');
+const ballEase = gsap.parseEase('power3.out'); // relative speed reaches 0 exactly at capture
+
+let spinTimeline = null; // the running spin (and its highlight)
+let finishPlay = null; // resolves the current play() Promise
+let spinSound = null; // the sound helper of the current spin (to stop the roll loop)
+let highlighted = null; // pocket shown in the highlight, or null
+
+// Draw the highlight for pocket k: every other pocket dimmed, pocket k left
+// bright with a gold outline. It sits inside the rotor, so it turns with it.
+function drawShade(k) {
+  if (!shadeCanvas || wheelSize <= 0) return;
+  highlighted = k;
+  const size = wheelSize;
+  const ctx = prepareCanvas(shadeCanvas, size);
+  const c = size / 2;
+  const R = size / 2;
+  const wedge = () => {
+    ctx.beginPath();
+    ctx.arc(c, c, R * ROTOR_OUTER, toCanvas(k * POCKET_ANGLE), toCanvas((k + 1) * POCKET_ANGLE));
+    ctx.arc(c, c, R * POCKET_INNER, toCanvas((k + 1) * POCKET_ANGLE), toCanvas(k * POCKET_ANGLE), true);
+    ctx.closePath();
+  };
+
+  ctx.globalAlpha = 0.65;
+  ring(ctx, c, R * ROTOR_OUTER, R * POCKET_INNER, cssToken('--night'));
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'destination-out';
+  wedge();
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  wedge();
+  ctx.strokeStyle = cssToken('--gold');
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+}
+
+function clearShade() {
+  highlighted = null;
+  if (!shadeCanvas) return;
+  gsap.killTweensOf(shadeCanvas);
+  shadeCanvas.style.opacity = '0';
+  shadeCanvas.getContext('2d').clearRect(0, 0, shadeCanvas.width, shadeCanvas.height);
+}
+
+// Relabel all 36 pockets at once (36+ names): the old names fade out over
+// the new ones, so no single pocket ever changes on its own.
+function crossfadeFace() {
+  const old = document.createElement('canvas');
+  old.className = 'roulette__face';
+  old.width = faceCanvas.width;
+  old.height = faceCanvas.height;
+  old.getContext('2d').drawImage(faceCanvas, 0, 0);
+  rotor.insertBefore(old, shadeCanvas);
+  drawFace();
+  gsap.to(old, { opacity: 0, duration: 0.25, onComplete: () => old.remove() });
+}
+
+// Show a croupier call: fade it in, or (with no text) fade it out.
+function call(timeline, at, text, calm) {
+  if (text) timeline.call(() => (callEl.textContent = text), null, at);
+  timeline.to(callEl, { opacity: text ? 1 : 0, duration: calm ? 0 : 0.3 }, at);
+}
+
+function endPlay() {
+  spinTimeline = null;
+  const resolve = finishPlay;
+  finishPlay = null;
+  if (resolve) resolve();
+}
+
+// Spin the rotor, race the ball, drop it, and land it in the (already
+// chosen) winner's pocket.
+export function play(names, winner, { sound, reducedMotion = false } = {}) {
+  if (!names.includes(winner)) {
+    return Promise.reject(new Error(`The winner "${winner}" is not on the wheel.`));
+  }
+  stopSpin();
+  clearShade();
+  spinSound = sound;
+
+  // 1. Make sure the winner's name is in a pocket, and pick that pocket.
+  let k;
+  const keepWaitingWheel = names.length < POCKETS && sameList(names, previewNames) && pockets.includes(winner);
+  if (keepWaitingWheel) {
+    // Every name is already on the wheel: change nothing, just choose which
+    // copy of the winner's name the ball lands in (looks only).
+    const matching = pockets.map((name, i) => (name === winner ? i : -1)).filter((i) => i >= 0);
+    k = matching[Math.floor(Math.random() * matching.length)];
+  } else {
+    // 36+ names (or a list the wheel wasn't built for): a fresh set of
+    // pockets that includes the winner, shown all at once.
+    ({ pockets, winnerPocket: k } = buildPockets(names, winner));
+    if (faceCanvas && wheelSize > 0 && !reducedMotion) crossfadeFace();
+    else drawFace();
+  }
+  previewNames = [...names];
+
+  // 2. Plan the motion.
+  const calm = reducedMotion;
+  const rotorStopAt = calm ? CALM.rotorStopAt : ROTOR_STOP_AT;
+  const captureAt = calm ? CALM.captureAt : CAPTURE_AT;
+  const rotorStart = rotorAngle;
+  const rotorTravel = (calm ? CALM.rotorTurns : ROTOR_TURNS) * 360;
+  const psiStart = ballAngle - rotorStart; // the ball's angle relative to the rotor, now
+  const target = targetAngle(k);
+  const ballTravel = relativeTravel(psiStart, target, calm ? CALM.ballTurns : MIN_BALL_TURNS);
+  const plan = calm
+    ? {
+        radius: [
+          { at: 0, value: TRACK_RADIUS },
+          { at: captureAt, value: POCKET_RADIUS },
+        ],
+        wobble: [{ at: 0, value: 0 }],
+        hits: [],
+      }
+    : ballPlan();
+
+  // 3. One time value drives everything; each frame works out where the
+  //    rotor and the ball are from it.
+  const clock = { t: 0 };
+  let lastT = 0;
+  let lastPsi = psiStart;
+  let lastRateAt = 0;
+
+  const frame = () => {
+    const t = clock.t;
+    const r = rotorStart + rotorTravel * rotorEase(Math.min(1, t / rotorStopAt));
+    const psi = psiStart - ballTravel * ballEase(Math.min(1, t / captureAt)) + valueAt(plan.wobble, t);
+    const rho = valueAt(plan.radius, t);
+
+    rotorAngle = r;
+    gsap.set(rotor, { rotation: r });
+    placeBall(r + psi, rho);
+
+    // The roll sound follows the ball's speed relative to the rotor,
+    // and fades as the ball drops off the track.
+    if (t - lastRateAt > 0.05 && t < captureAt) {
+      const speed = Math.abs(psi - lastPsi) / Math.max(0.001, t - lastT); // degrees per second
+      sound?.setLoopRate('roll', 0.6 + Math.min(1, speed / 1200));
+      sound?.setLoopVolume('roll', t < DROP_AT ? 0.5 : 0.5 * Math.max(0, 1 - (t - DROP_AT) / (captureAt - DROP_AT)));
+      lastRateAt = t;
+    }
+    lastT = t;
+    lastPsi = psi;
+  };
+
+  return new Promise((resolve) => {
+    finishPlay = resolve;
+    const tl = gsap.timeline({ onComplete: endPlay });
+    spinTimeline = tl;
+
+    tl.to(clock, { t: rotorStopAt, duration: rotorStopAt, ease: 'none', onUpdate: frame }, 0);
+
+    // Sounds.
+    if (!calm) tl.call(() => sound?.startLoop('roll'), null, 0);
+    for (const at of plan.hits) tl.call(() => sound?.play('clack'), null, at);
+    tl.call(
+      () => {
+        sound?.stopLoop('roll');
+        sound?.play('drop');
+      },
+      null,
+      captureAt
+    );
+
+    // Croupier calls.
+    call(tl, 0, '', calm); // "Place your bets" fades away as the spin starts
+    call(tl, calm ? 0.6 : DROP_AT, 'No more bets', calm);
+    call(tl, captureAt, '', calm);
+
+    // Highlight the winner's pocket once the rotor stops, hold, then finish.
+    tl.call(() => drawShade(k), null, rotorStopAt);
+    tl.fromTo(shadeCanvas, { opacity: 0 }, { opacity: 1, duration: calm ? 0.15 : 0.35 }, rotorStopAt);
+    tl.to({}, { duration: HOLD_SECONDS });
+
+    // Remember where everything stopped, for the next spin.
+    tl.call(() => {
+      rotorAngle = normalizeAngle(rotorStart + rotorTravel);
+      ballAngle = normalizeAngle(rotorAngle + target);
+    });
+  });
+}
+
+// A copy of the 36 pocket names, in rotor order (for tests and checks only).
+export function pocketNames() {
+  return [...pockets];
+}
+
+// Stop a running spin straight away (used by destroy and before a new spin).
+function stopSpin() {
+  spinTimeline?.kill();
+  spinTimeline = null;
+  spinSound?.stopLoop('roll');
+  if (callEl) gsap.killTweensOf(callEl);
+  endPlay(); // never leave main.js waiting on a play() that can no longer finish
 }
 
 export function destroy() {
+  stopSpin();
+  clearShade();
+  spinSound = null;
   resizeObserver?.disconnect();
   resizeObserver = null;
   root?.remove();
