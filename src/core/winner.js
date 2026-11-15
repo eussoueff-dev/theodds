@@ -1,9 +1,11 @@
 // The shared winner screen, used by every mode after its reveal ends.
 //
 //   await showWinner(stageEl, 'Priya Raman', { sound, drawNumber: 3, reducedMotion: false });
+//   await showWinners(stageEl, [{ drawNumber: 4, name: 'Ana' }, ...], { sound, reducedMotion });
 //
-// It flashes the stage, plays the win sound, fires confetti and shows the name
-// in big text. The Promise resolves when the host dismisses the screen with the
+// It flashes the stage, plays the win sound, fires confetti and shows the
+// winner (or, for a Multi-pick round, the list of winners) in big text.
+// The Promise resolves when the host dismisses the screen with the
 // "Next draw" button, Enter or Escape.
 //
 // Everything is drawn inside the stage element, so it still shows when only the
@@ -21,7 +23,89 @@ const MIN_NAME_PX = 44;
 
 const CONFETTI_COLORS = ['#ffc531', '#ffe08a', '#ffffff', '#f3f5fa', '#e8a400'];
 
+// One winner.
 export function showWinner(stageEl, name, { sound, drawNumber, reducedMotion = false } = {}) {
+  return presentScreen(stageEl, { sound, reducedMotion }, (content, intro) => {
+    const label = document.createElement('p');
+    label.className = 'winner__label';
+    // textContent (not innerHTML) so a name can never inject HTML.
+    label.textContent = drawNumber ? `Winner of draw ${drawNumber}` : 'Winner';
+
+    const nameEl = document.createElement('h2');
+    nameEl.className = 'winner__name';
+    nameEl.id = 'winner-name';
+    nameEl.textContent = name;
+
+    content.prepend(label, nameEl);
+    fitName(nameEl, content.parentElement);
+
+    if (!reducedMotion) {
+      intro
+        .fromTo(
+          nameEl,
+          { scale: 0.8, opacity: 0 },
+          { scale: 1, opacity: 1, duration: 0.7, ease: 'back.out(1.6)' },
+          0.05
+        )
+        .fromTo(label, { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.25);
+    }
+  });
+}
+
+// Several winners from one Multi-pick round, in the order they were picked.
+// entries: [{ drawNumber, name }]. Up to 5 in one column, 6 to 10 in two.
+export function showWinners(stageEl, entries, { sound, reducedMotion = false } = {}) {
+  return presentScreen(stageEl, { sound, reducedMotion }, (content, intro) => {
+    const title = document.createElement('p');
+    title.className = 'winner__label';
+    title.id = 'winner-name';
+    title.textContent = entries.length === 1 ? 'The winner' : 'The winners';
+
+    const list = document.createElement('ol');
+    list.className = 'winner__list';
+    const cols = entries.length > 5 ? 2 : 1;
+    list.style.setProperty('--cols', String(cols));
+
+    const items = entries.map(({ drawNumber, name }) => {
+      const item = document.createElement('li');
+      item.className = 'winner__item';
+      const number = document.createElement('span');
+      number.className = 'winner__item-number';
+      number.textContent = String(drawNumber);
+      const nameEl = document.createElement('span');
+      nameEl.className = 'winner__item-name';
+      nameEl.textContent = name; // textContent, so a name can't inject HTML
+      nameEl.title = name;
+      item.append(number, nameEl);
+      return item;
+    });
+    list.replaceChildren(...items);
+    content.prepend(title, list);
+
+    // Size the names so every row fits on the stage.
+    const box = content.parentElement.getBoundingClientRect();
+    const rows = Math.ceil(entries.length / cols);
+    const byHeight = (box.height * 0.6) / rows / 1.2;
+    const size = Math.max(24, Math.min(byHeight, cols === 1 ? 110 : 64));
+    list.style.fontSize = `${Math.floor(size)}px`;
+
+    if (!reducedMotion) {
+      intro.fromTo(title, { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.15);
+      intro.fromTo(
+        items,
+        { opacity: 0, y: 18, scale: 0.92 },
+        { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: 'back.out(1.6)', stagger: 0.12 },
+        0.25
+      );
+    }
+  });
+}
+
+// The parts every winner screen shares: the overlay, flash, confetti, win
+// sound, and dismissing with the button, Enter or Escape.
+// fillContent(contentEl, introTimeline) adds the screen's own text in front
+// of the "Next draw" button and adds its own animations to the intro.
+function presentScreen(stageEl, { sound, reducedMotion = false }, fillContent) {
   return new Promise((resolve) => {
     // Remember what had focus, so we can give it back when the screen closes.
     const previousFocus = document.activeElement;
@@ -37,8 +121,6 @@ export function showWinner(stageEl, name, { sound, drawNumber, reducedMotion = f
       <canvas class="winner__confetti" aria-hidden="true"></canvas>
       <div class="winner__flash" aria-hidden="true"></div>
       <div class="winner__content">
-        <p class="winner__label"></p>
-        <h2 class="winner__name" id="winner-name"></h2>
         <button class="btn winner__next" type="button">Next draw</button>
       </div>
     `;
@@ -46,41 +128,29 @@ export function showWinner(stageEl, name, { sound, drawNumber, reducedMotion = f
     const backdrop = screen.querySelector('.winner__backdrop');
     const flash = screen.querySelector('.winner__flash');
     const canvas = screen.querySelector('.winner__confetti');
-    const label = screen.querySelector('.winner__label');
-    const nameEl = screen.querySelector('.winner__name');
+    const content = screen.querySelector('.winner__content');
     const nextButton = screen.querySelector('.winner__next');
 
-    // textContent (not innerHTML) so a name can never inject HTML.
-    label.textContent = drawNumber ? `Winner of draw ${drawNumber}` : 'Winner';
-    nameEl.textContent = name;
-
     stageEl.appendChild(screen);
-    fitName(nameEl, screen);
 
-    // ----- Confetti on a canvas inside the stage -----
+    // ----- The reveal moment -----
+    const intro = gsap.timeline();
+    intro.fromTo(backdrop, { opacity: 0 }, { opacity: 1, duration: 0.25 }, 0);
+    fillContent(content, intro);
+
+    // Confetti on a canvas inside the stage.
     const fire = confetti.create(canvas, { resize: true, useWorker: true });
     fireConfetti(fire, reducedMotion);
 
-    // ----- The reveal moment -----
     if (sound) sound.play('win');
-
-    const intro = gsap.timeline();
-    intro.fromTo(backdrop, { opacity: 0 }, { opacity: 1, duration: 0.25 }, 0);
 
     if (reducedMotion) {
       // A calm fade, no flash and no zoom.
-      intro.fromTo(nextButton.parentElement, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0);
+      intro.fromTo(content, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0);
     } else {
       intro
         .fromTo(flash, { opacity: 0 }, { opacity: 1, duration: 0.07, ease: 'power1.in' }, 0)
         .to(flash, { opacity: 0, duration: 0.45, ease: 'power2.out' }, 0.07)
-        .fromTo(
-          nameEl,
-          { scale: 0.8, opacity: 0 },
-          { scale: 1, opacity: 1, duration: 0.7, ease: 'back.out(1.6)' },
-          0.05
-        )
-        .fromTo(label, { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.25)
         .fromTo(nextButton, { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.5);
     }
 

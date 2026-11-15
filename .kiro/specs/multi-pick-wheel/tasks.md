@@ -2,12 +2,12 @@
 
 Work one task at a time. Finish and test each task before starting the next. Each task ends with a "Test" list for the host, then a commit and push to GitHub (`origin/master`).
 
-- [ ] 1. Round plumbing
-  - [ ] 1.1 `src/core/round.js` with `pickRound`, and `src/core/round.test.js`, including the fairness check.
-  - [ ] 1.2 `showWinners()` in `core/winner.js`. The shared overlay, flash, confetti and dismiss code is split out of `showWinner`, which must look and behave exactly as before.
-  - [ ] 1.3 The round flow in `main.js`: pick, lock, `playRound`, history, `showWinners`, remove winners if the toggle is on, unlock.
-  - [ ] 1.4 Update `structure.md` with `roundSize`, `playRound` and `core/round.js`.
-  - [ ] 1.5 A stub `multipick.js` (N fixed at 3, `playRound` resolves straight away) and its `MODES` line, so the flow can be tested end to end.
+- [x] 1. Round plumbing
+  - [x] 1.1 `src/core/round.js` with `pickRound`, and `src/core/round.test.js`, including the fairness check.
+  - [x] 1.2 `showWinners()` in `core/winner.js`. The shared overlay, flash, confetti and dismiss code is split out of `showWinner`, which must look and behave exactly as before.
+  - [x] 1.3 The round flow in `main.js`: pick, lock, `playRound`, history, `showWinners`, remove winners if the toggle is on, unlock.
+  - [x] 1.4 Update `structure.md` with `roundSize`, `playRound` and `core/round.js`.
+  - [x] 1.5 A stub `multipick.js` (N fixed at 3, `playRound` resolves straight away) and its `MODES` line, so the flow can be tested end to end.
   - **Test:** `npm test` passes. In Multi-pick (stub), Draw shows a winner screen listing 3 different winners, and the winners list gets 3 numbered lines. With remove winner on, the 3 leave the name list. Crate, Wheel, Cards and Roulette are unchanged, and their single winner screen looks the same as before.
   - _Requirements: 2.1–2.5, 4.1–4.4, 5.1, 5.2_
 

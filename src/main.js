@@ -17,7 +17,8 @@ import './styles/theme.css';
 
 import { parseNames, parseCsv, pickWinner, removeAt, createHistory } from './core/picker.js';
 import { getSound } from './core/sound.js';
-import { showWinner } from './core/winner.js';
+import { showWinner, showWinners } from './core/winner.js';
+import { pickRound } from './core/round.js';
 
 // ---------- Modes ----------
 
@@ -27,6 +28,7 @@ const MODES = {
   wheel: { label: 'Wheel', load: () => import('./modes/wheel.js') },
   cards: { label: 'Cards', load: () => import('./modes/cards.js') },
   roulette: { label: 'Roulette', load: () => import('./modes/roulette.js') },
+  multipick: { label: 'Multi-pick', load: () => import('./modes/multipick.js') },
 };
 
 const DEFAULT_MODE = 'crate';
@@ -234,6 +236,9 @@ function renderHistory() {
 async function runDraw() {
   if (isDrawing || !currentMode || names.length < 2) return;
 
+  // Modes with several winners per draw (Multi-pick) run a whole round.
+  if (currentMode.playRound) return runRound();
+
   // Take a copy of the list, so this draw works on a fixed set of names.
   const drawNames = [...names];
 
@@ -263,6 +268,45 @@ async function runDraw() {
   } finally {
     setDrawing(false);
     // Ready for the next draw from the keyboard (if there are still enough names).
+    if (!drawButton.disabled) drawButton.focus();
+  }
+}
+
+// A round: several winners from one press of Draw (Multi-pick mode).
+async function runRound() {
+  const drawNames = [...names];
+
+  // FAIRNESS: all winners of the round are decided here, before any
+  // animation starts, one after another from the entries not picked yet.
+  // The mode below only shows them, in this order.
+  const winners = pickRound(drawNames, currentMode.roundSize());
+
+  setDrawing(true);
+  const reducedMotion = prefersReducedMotion();
+
+  try {
+    await currentMode.playRound(drawNames, winners, { sound, reducedMotion });
+
+    // Every winner gets their own line and draw number, in pick order.
+    const entries = winners.map(({ name }) => history.add(name));
+    renderHistory();
+
+    await showWinners(stage, entries, { sound, reducedMotion });
+
+    // After the round: take out exactly the entries that won. Highest
+    // position first, so removing one doesn't shift the others.
+    if (removeToggle.checked) {
+      let left = drawNames;
+      for (const index of winners.map((w) => w.index).sort((a, b) => b - a)) {
+        left = removeAt(left, index);
+      }
+      nameBox.value = left.join('\n');
+      updateNames();
+    }
+  } catch (error) {
+    console.error('The round failed:', error);
+  } finally {
+    setDrawing(false);
     if (!drawButton.disabled) drawButton.focus();
   }
 }

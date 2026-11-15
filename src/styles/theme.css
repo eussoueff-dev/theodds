@@ -525,6 +525,49 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+/* The list of winners from a Multi-pick round (showWinners).
+   Font size is set by JS so every row fits. */
+.winner__list {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, max-content));
+  justify-content: center;
+  column-gap: 1.2em;
+  row-gap: 0.15em;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-display);
+  font-weight: 900;
+  line-height: 1.05;
+}
+
+.winner__item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+  min-width: 0;
+}
+
+.winner__item-number {
+  min-width: 1.4em;
+  font-size: 0.55em;
+  font-weight: 700;
+  color: var(--chalk);
+  text-align: right;
+}
+
+.winner__item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* Room inside the clipping box for the glow, so it isn't cut into a rectangle. */
+  padding: 0.12em 0.3em;
+  margin: -0.12em -0.3em;
+  color: var(--gold);
+  text-shadow: 0 0 24px var(--gold-glow);
+}
+
 .winner__next {
   margin-top: var(--space-5);
   min-width: 10rem;
