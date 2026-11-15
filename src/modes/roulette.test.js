@@ -76,6 +76,26 @@ describe('buildPockets', () => {
     }
   });
 
+  it('keeps duplicate names apart too, whenever that is possible', () => {
+    // Lists where one name fills up to half the wheel (the tightest cases).
+    const lists = [
+      ['A', 'A', 'B', 'C'], // A fills exactly half: must alternate
+      ['A', 'A', 'B'], // A would fill 24 of 36: impossible, but B must still be spread
+      ['A', 'A', 'A', 'B', 'C', 'D'], // half again
+      ['A', 'A', 'B', 'B', 'C'],
+      ['Alex', 'Alex', 'Priya', 'Mei', 'Jo', 'Sam', 'Lena', 'Omar'],
+    ];
+    for (const names of lists) {
+      for (let run = 0; run < 500; run++) {
+        const { pockets } = buildPockets(names, names[run % names.length]);
+        const copies = countNames(pockets);
+        const possible = Math.max(...copies.values()) <= POCKETS / 2;
+        if (possible) expect(hasMatchingNeighbors(pockets)).toBe(false);
+        else expect(pockets.filter((n, i) => n === 'B' && pockets[(i + 1) % 36] === 'B')).toHaveLength(0);
+      }
+    }
+  });
+
   it('alternates perfectly with only 2 names', () => {
     const { pockets } = buildPockets(['Alex', 'Priya'], 'Alex');
     expect(countNames(pockets).get('Alex')).toBe(18);

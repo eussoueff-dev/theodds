@@ -91,22 +91,37 @@ function arrangeAround(bag, random) {
     counts.set(pick, counts.get(pick) - 1);
   }
 
-  // Fix the join between the last and the first pocket if they match.
-  const last = placed.length - 1;
-  if (placed.length > 2 && placed[last] === placed[0]) {
-    for (let j = 1; j < last - 1; j++) {
-      const swapOk =
-        placed[j] !== placed[0] && // new last differs from the first
-        placed[j] !== placed[last - 1] && // and from its new left neighbor
-        placed[last] !== placed[j - 1] && // the moved name differs from its new neighbors
-        placed[last] !== placed[j + 1];
-      if (swapOk) {
-        [placed[j], placed[last]] = [placed[last], placed[j]];
-        break;
-      }
-    }
-  }
-  return placed;
+  // The greedy pass gives a natural, well-mixed wheel and almost always
+  // works. When it doesn't (tight cases, like one name filling half the
+  // wheel), use the interleave method, which always works when it can.
+  if (!hasMatchingNeighbors(placed)) return placed;
+  const interleaved = interleaveAround(bag, random);
+  return hasMatchingNeighbors(interleaved) ? placed : interleaved;
+}
+
+// True if any two neighbors around the circle (including last and first) match.
+function hasMatchingNeighbors(circle) {
+  return circle.length > 1 && circle.some((name, i) => name === circle[(i + 1) % circle.length]);
+}
+
+// The interleave method: put the names with the most copies first, fill
+// every other pocket with them (0, 2, 4...), then the gaps (1, 3, 5...).
+// No two neighbors can match as long as no name fills more than half the
+// pockets. Then turn the whole circle by a random amount (looks only).
+function interleaveAround(bag, random) {
+  const counts = new Map();
+  for (const name of bag) counts.set(name, (counts.get(name) || 0) + 1);
+  const groups = shuffled([...counts.keys()], random).sort((a, b) => counts.get(b) - counts.get(a));
+  const ordered = groups.flatMap((name) => new Array(counts.get(name)).fill(name));
+
+  const slots = [];
+  for (let i = 0; i < bag.length; i += 2) slots.push(i);
+  for (let i = 1; i < bag.length; i += 2) slots.push(i);
+
+  const circle = new Array(bag.length);
+  ordered.forEach((name, n) => (circle[slots[n]] = name));
+  const turn = randomIndex(bag.length, random);
+  return circle.map((_, i) => circle[(i + turn) % circle.length]);
 }
 
 // Fill the 36 pockets with names from the list.

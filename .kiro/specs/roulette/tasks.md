@@ -36,11 +36,11 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** With 12 names, 5 spins of about 10.8 s each. The ball races, drops with "No more bets", clacks off a deflector and over frets, then rides in a pocket while the rotor coasts. That pocket shows the winner-screen name. Sounds follow the ball. About 60fps. With 100 names, all pockets relabel together at the start. Sound off mid-spin silences it at once.
   - _Requirements: 2.1–2.10, 3.1–3.4, 4.1–4.5_
 
-- [ ] 5. Integration and polish
-  - [ ] 5.1 Switch between all 4 modes several times, with a draw in each. No leftover elements, styles, sounds or running animations.
-  - [ ] 5.2 Remove winner with duplicates (`A, A, B, C`): one A is removed and the waiting wheel redraws.
-  - [ ] 5.3 Fullscreen and resize during a spin: the wheel stays sharp and the ball still lands in the winner's pocket.
-  - [ ] 5.4 Layout at 1920x1080, 1366x768, 768px and 360px. Label contrast on red and black. The call never overlaps the wheel.
-  - [ ] 5.5 Confirm `core/picker.js` is unchanged since the first commit.
+- [x] 5. Integration and polish
+  - [x] 5.1 Switch between all 4 modes several times, with a draw in each. No leftover elements, styles, sounds or running animations.
+  - [x] 5.2 Remove winner with duplicates (`A, A, B, C`): one A is removed and the waiting wheel redraws.
+  - [x] 5.3 Fullscreen and resize during a spin: the wheel stays sharp and the ball still lands in the winner's pocket.
+  - [x] 5.4 Layout at 1920x1080, 1366x768, 768px and 360px. Label contrast on red and black. The call never overlaps the wheel.
+  - [x] 5.5 Confirm `core/picker.js` is unchanged since the first commit.
   - **Test:** Everything above works without a reload. Then commit and push.
   - _Requirements: 4.6, 5.2–5.5_
