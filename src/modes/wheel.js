@@ -299,9 +299,14 @@ function prepareCanvas(canvas, size) {
 // never during the spin (the spin only rotates the finished picture).
 function drawFace() {
   if (!faceCanvas || wheelSize <= 0) return;
+  paintWheelFace(faceCanvas, wheelSize, wheelNames);
+}
 
-  const size = wheelSize;
-  const ctx = prepareCanvas(faceCanvas, size);
+// Paint a wheel face for this list onto a canvas of `size` CSS pixels:
+// segments, dividers, labels, rim, pegs and hub (or the "?" placeholder
+// for fewer than 2 names). Shared with Multi-pick, so both wheels look the same.
+export function paintWheelFace(canvas, size, wheelNames) {
+  const ctx = prepareCanvas(canvas, size);
   const center = size / 2;
   const radius = size / 2;
   const rimWidth = Math.max(6, radius * 0.06);
@@ -425,13 +430,17 @@ function drawFace() {
 function drawShade(k) {
   if (!shadeCanvas || wheelSize <= 0) return;
   highlighted = k;
+  paintWheelShade(shadeCanvas, wheelSize, wheelNames.length, k);
+}
 
-  const size = wheelSize;
-  const ctx = prepareCanvas(shadeCanvas, size);
+// Paint the winner highlight for segment k of an n-segment wheel onto a
+// canvas of `size` CSS pixels. Shared with Multi-pick.
+export function paintWheelShade(canvas, size, n, k) {
+  const ctx = prepareCanvas(canvas, size);
   const center = size / 2;
   const radius = size / 2;
   const faceRadius = radius - Math.max(6, radius * 0.06);
-  const segment = segmentAngle(wheelNames.length);
+  const segment = segmentAngle(n);
   const from = toCanvas(k * segment);
   const to = toCanvas((k + 1) * segment);
 

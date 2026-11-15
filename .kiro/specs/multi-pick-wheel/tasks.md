@@ -11,8 +11,8 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** `npm test` passes. In Multi-pick (stub), Draw shows a winner screen listing 3 different winners, and the winners list gets 3 numbered lines. With remove winner on, the 3 leave the name list. Crate, Wheel, Cards and Roulette are unchanged, and their single winner screen looks the same as before.
   - _Requirements: 2.1–2.5, 4.1–4.4, 5.1, 5.2_
 
-- [ ] 2. Share the wheel drawing
-  - [ ] 2.1 Move Wheel's face drawing into an exported `paintWheelFace(canvas, size, names)`. Wheel's `drawFace()` calls it.
+- [x] 2. Share the wheel drawing
+  - [x] 2.1 Move Wheel's face drawing into an exported `paintWheelFace(canvas, size, names)`. Wheel's `drawFace()` calls it. (Also shared: `paintWheelShade(canvas, size, n, k)` for the winner highlight.)
   - **Test:** All Wheel tests pass. Wheel mode looks the same with 0, 12, 40 and 200 names, and a Wheel draw works as before.
   - _Requirements: 5.2_
 
