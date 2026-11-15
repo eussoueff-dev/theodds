@@ -17,12 +17,12 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** `npm test` passes the new Roulette tests and all the old ones.
   - _Requirements: 1.2, 1.3, 1.6, 2.3–2.5, 2.7, 4.1–4.5_
 
-- [ ] 3. Waiting wheel (`mount`, `preview`, drawing, sizing)
-  - [ ] 3.1 Elements and styles: the call row, the wheel square, the ball. Theme tokens only.
-  - [ ] 3.2 `drawBowl()` and `drawFace()`: red and black pockets, gold frets, labels (hidden when too small), hub and turret, placeholder. Sharp at `devicePixelRatio` up to 2.
-  - [ ] 3.3 `preview(names)`: build the pockets, redraw, put the ball on the track, show "Place your bets".
-  - [ ] 3.4 `ResizeObserver` sizing.
-  - [ ] 3.5 Add Roulette to `MODES`, with a `play()` stub that resolves straight away. Remove the Task 1 console hook.
+- [x] 3. Waiting wheel (`mount`, `preview`, drawing, sizing)
+  - [x] 3.1 Elements and styles: the call row, the wheel square, the ball. Theme tokens only.
+  - [x] 3.2 `drawBowl()` and `drawFace()`: red and black pockets, gold frets, labels (hidden when too small), hub and turret, placeholder. Sharp at `devicePixelRatio` up to 2.
+  - [x] 3.3 `preview(names)`: build the pockets, redraw, put the ball on the track, show "Place your bets".
+  - [x] 3.4 `ResizeObserver` sizing.
+  - [x] 3.5 Add Roulette to `MODES`, with a `play()` stub that resolves straight away. Remove the Task 1 console hook.
   - **Test:** Switch to Roulette. You see the bowl, the gold deflectors, 36 red and black pockets with names, the ball on the track and "Place your bets". With 0–1 names the pockets are blank. With 12 names every name appears 3 times, never side by side. With 100 names there are 36 different names. The wheel stays sharp and round when resized. The other modes still work.
   - _Requirements: 1.1–1.10, 5.1, 5.5_
 

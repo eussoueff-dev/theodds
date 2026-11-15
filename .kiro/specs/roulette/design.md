@@ -230,3 +230,14 @@ The shade canvas sits inside the rotor, like Wheel's. It dims all pockets to 65%
 - fullscreen and resize mid-spin;
 - layouts at 1920x1080, 1366x768, 768px and 360px, and label contrast;
 - `core/picker.js` unchanged.
+
+## Changes made while building (Task 3)
+
+- **Layout split like a real wheel.** Names run along the radius and need room, so the rotor has an outer **name band** (0.45–0.74 of the radius) and an inner **pocket area** (0.33–0.45, a little darker) where the ball rests, at 0.39. The ball never covers a name.
+  - The track is 0.80–0.94, with the ball at 0.87. Deflectors sit at 0.77, and the ball bounces back out to 0.80 after hitting one.
+  - These constants live in `roulette.js` and the tests use them.
+- **Label size** comes from its own `pocketLabelSize(radius)`: `min(0.62 × pocket width in the middle of the name band, 0.055 × radius)`, hidden below 14px. That gives about 17px on a 1080p projector (wheel about 620px); on phones the names are hidden.
+- **A steady waiting wheel.** `preview()` only rebuilds the pockets when it must, so the wheel doesn't reshuffle on every keystroke:
+  - Below 36 names, it rebuilds when the list changes.
+  - At 36 or more, it keeps the shown sample as long as every name in it is still on the list (adding late arrivals doesn't change it).
+- **Sizing fix.** The wheel square is positioned absolutely inside its area, so its own size can never push the area bigger. Without this, a phone-sized screen hit a `ResizeObserver` feedback loop.

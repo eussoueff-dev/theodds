@@ -26,6 +26,7 @@ const MODES = {
   crate: { label: 'Crate', load: () => import('./modes/crate.js') },
   wheel: { label: 'Wheel', load: () => import('./modes/wheel.js') },
   cards: { label: 'Cards', load: () => import('./modes/cards.js') },
+  roulette: { label: 'Roulette', load: () => import('./modes/roulette.js') },
 };
 
 const DEFAULT_MODE = 'crate';
@@ -59,9 +60,6 @@ let isDrawing = false;
 const sound = getSound(); // the shared helper, also used by the Cards Shuffle button
 const history = createHistory();
 
-// TEMPORARY (spec 4, Task 1): lets the host try the roulette sounds from the
-// console, e.g. sound.startLoop('roll'). Removed in spec 4, Task 3.
-window.sound = sound;
 
 // The mode module that is currently mounted on the stage.
 let currentMode = null;
