@@ -108,3 +108,236 @@ export function dealDelay(i, n) {
   const stagger = n > 1 ? Math.min(MAX_DEAL_STAGGER, DEAL_START_WINDOW / (n - 1)) : 0;
   return i * stagger;
 }
+
+// ---------- Styles (added on mount, removed on destroy) ----------
+
+const STYLE_ID = 'cards-mode-styles';
+
+const CSS = `
+/* The whole mode: the table on top, the count and Shuffle button below. */
+.cards {
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Where the deck, the spread and the big card live. */
+.cards__table {
+  position: relative;
+  min-height: 0;
+  perspective: 1400px;
+}
+
+/* The waiting deck, centered. Its size comes from --deck-w (set by JS).
+   Centered with margins, not transforms, so GSAP can own the transforms. */
+.cards__deck {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--deck-w, 160px);
+  height: calc(var(--deck-w, 160px) / ${CARD_ASPECT});
+  margin-left: calc(var(--deck-w, 160px) / -2);
+  margin-top: calc(var(--deck-w, 160px) / ${-2 * CARD_ASPECT});
+}
+
+/* A soft gold pool of light under the deck. Static. */
+.cards__deck::before {
+  content: '';
+  position: absolute;
+  inset: 20% -45% -12%;
+  /* closest-side: the light fades out fully inside this box, with no hard edge. */
+  background: radial-gradient(ellipse closest-side at 50% 60%, rgba(255, 197, 49, 0.2), transparent);
+  pointer-events: none;
+}
+
+/* One card back. Every back is identical, so no card can be told apart.
+   Navy with faint gold pinstripes, a thin gold frame and a gold ring emblem. */
+.cards__card {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--stand-edge);
+  border-radius: 6% / 4.3%;
+  background:
+    radial-gradient(circle closest-side, transparent 0 46%, var(--gold) 47% 53%, transparent 54%),
+    radial-gradient(circle closest-side, var(--gold) 0 12%, transparent 13%),
+    repeating-linear-gradient(45deg, rgba(255, 197, 49, 0.07) 0 2px, transparent 2px 9px),
+    var(--stand);
+  background-size: 52% 52%, 52% 52%, auto, auto;
+  background-position: center, center, 0 0, 0 0;
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  backface-visibility: hidden;
+}
+
+/* The thin gold frame inside the edge of each card back. */
+.cards__card::before {
+  content: '';
+  position: absolute;
+  inset: 7% 9%;
+  border: 1.5px solid var(--gold);
+  border-radius: 4% / 3%;
+  opacity: 0.85;
+}
+
+/* Count and Shuffle button. */
+.cards__controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  min-height: 3rem;
+}
+
+.cards__count {
+  min-width: 7ch;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--step-2);
+  color: var(--chalk);
+  text-align: right;
+}
+
+.cards__count:empty {
+  display: none;
+}
+
+/* "Ask the dealer to shuffle": a gold outline button, quieter than Draw. */
+.cards__shuffle {
+  padding: var(--space-2) var(--space-5);
+  background: transparent;
+  border: 2px solid var(--gold);
+  border-radius: var(--radius-large);
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: var(--step-2);
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: opacity 200ms ease-out;
+}
+
+.cards__shuffle:hover {
+  background: rgba(255, 197, 49, 0.1);
+}
+
+.cards__shuffle:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cards__shuffle {
+    transition: none;
+  }
+}
+`;
+
+function addStyles() {
+  if (document.getElementById(STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = STYLE_ID;
+  style.textContent = CSS;
+  document.head.appendChild(style);
+}
+
+function removeStyles() {
+  document.getElementById(STYLE_ID)?.remove();
+}
+
+// ---------- State ----------
+
+let root = null; // the .cards element
+let table = null; // where the deck, spread and hero live
+let deck = null; // the waiting stack
+let countEl = null; // "42 cards"
+let shuffleButton = null;
+let resizeObserver = null;
+
+let deckNames = []; // the list the deck stands for (empty = placeholder)
+
+// ---------- Waiting deck ----------
+
+// Rebuild the stack with the right number of cards, offset upward a little
+// each so the deck has visible thickness, with tiny random tilts.
+function buildDeck(n) {
+  const cards = [];
+  const count = deckCount(n);
+  for (let i = 0; i < count; i++) {
+    const card = document.createElement('div');
+    card.className = 'cards__card';
+    // Bottom card first. Math.random only adds a natural-looking tilt.
+    const tilt = i === count - 1 ? 0 : (Math.random() - 0.5) * 3;
+    card.style.transform = `translateY(${-i * 0.9}px) rotate(${tilt}deg)`;
+    cards.push(card);
+  }
+  deck.replaceChildren(...cards);
+}
+
+// Size the deck to the table: never taller than about half the table.
+function resize(entries) {
+  const { width, height } = entries[0].contentRect;
+  if (width <= 0 || height <= 0) return;
+  const deckWidth = Math.floor(Math.min(height * 0.6 * CARD_ASPECT, width * 0.3, 240));
+  table.style.setProperty('--deck-w', `${deckWidth}px`);
+}
+
+// ---------- Mode interface ----------
+
+export function mount(container) {
+  addStyles();
+
+  root = document.createElement('div');
+  root.className = 'cards';
+  root.innerHTML = `
+    <div class="cards__table">
+      <div class="cards__deck" aria-hidden="true"></div>
+    </div>
+    <div class="cards__controls">
+      <p class="cards__count" aria-live="polite"></p>
+      <button class="cards__shuffle" type="button">Shuffle</button>
+    </div>
+  `;
+  table = root.querySelector('.cards__table');
+  deck = root.querySelector('.cards__deck');
+  countEl = root.querySelector('.cards__count');
+  shuffleButton = root.querySelector('.cards__shuffle');
+
+  deckNames = [];
+  buildDeck(0);
+  container.replaceChildren(root);
+
+  resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(table);
+}
+
+// Show the waiting deck for this list. Never picks or stores a winner.
+export function preview(names) {
+  deckNames = names.length >= 2 ? [...names] : [];
+  buildDeck(deckNames.length);
+  countEl.textContent = cardsLabel(deckNames.length);
+}
+
+// TEMPORARY (spec 3, Task 3): no reveal yet. Shows the list and ends
+// straight away, so the app keeps working. The real draw arrives in Task 5.
+export function play(names) {
+  preview(names);
+  return Promise.resolve();
+}
+
+export function destroy() {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  root?.remove();
+  root = null;
+  table = null;
+  deck = null;
+  countEl = null;
+  shuffleButton = null;
+  deckNames = [];
+  removeStyles();
+}

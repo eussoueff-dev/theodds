@@ -25,6 +25,7 @@ import { showWinner } from './core/winner.js';
 const MODES = {
   crate: { label: 'Crate', load: () => import('./modes/crate.js') },
   wheel: { label: 'Wheel', load: () => import('./modes/wheel.js') },
+  cards: { label: 'Cards', load: () => import('./modes/cards.js') },
 };
 
 const DEFAULT_MODE = 'crate';
@@ -57,10 +58,6 @@ let isDrawing = false;
 
 const sound = createSound();
 const history = createHistory();
-
-// TEMPORARY (spec 3, Task 1): lets the host try the new sounds from the console,
-// e.g. sound.play('card'). Removed in spec 3, Task 3.
-window.sound = sound;
 
 // The mode module that is currently mounted on the stage.
 let currentMode = null;

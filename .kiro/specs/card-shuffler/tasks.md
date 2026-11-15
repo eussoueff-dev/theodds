@@ -16,11 +16,11 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** `npm test` passes the new Cards tests and all the old ones.
   - _Requirements: 3.1–3.3, 3.6, 1.2_
 
-- [ ] 3. Waiting deck (`mount`, `preview`, styles, sizing)
-  - [ ] 3.1 Elements and styles: card back, deck stack, count, Shuffle button. Theme tokens only.
-  - [ ] 3.2 `preview(names)`: rebuild the stack and the count.
-  - [ ] 3.3 `ResizeObserver` sizing for the deck, hero and grid variables.
-  - [ ] 3.4 Add Cards to `MODES`, with a `play()` stub that resolves straight away. Remove the Task 1 console hook.
+- [x] 3. Waiting deck (`mount`, `preview`, styles, sizing)
+  - [x] 3.1 Elements and styles: card back, deck stack, count, Shuffle button. Theme tokens only.
+  - [x] 3.2 `preview(names)`: rebuild the stack and the count.
+  - [x] 3.3 `ResizeObserver` sizing for the deck, hero and grid variables.
+  - [x] 3.4 Add Cards to `MODES`, with a `play()` stub that resolves straight away. Remove the Task 1 console hook.
   - **Test:** Switch to Cards. You see a neat face-down deck. With 0–1 names there is no count. Type names and "N cards" updates. Resizing keeps the deck centered and in proportion. Crate and Wheel still work.
   - _Requirements: 1.1–1.5, 6.1, 7.1_
 
