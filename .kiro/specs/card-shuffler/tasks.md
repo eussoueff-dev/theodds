@@ -8,11 +8,11 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - **Test:** All existing tests pass. Crate and Wheel sound the same as before. In the console, `sound.play('card')` and `sound.play('flip')` both play. (A temporary console hook is added for this and removed in Task 3.)
   - _Requirements: 2.3, 3.5, 4.4_
 
-- [ ] 2. Pure helpers, with unit tests
-  - [ ] 2.1 `gridLayout(n, width, height, options)`.
-  - [ ] 2.2 `randomSlot`, `deckCount`, `cardsLabel`.
-  - [ ] 2.3 `riffleOrder` and `dealDelay`.
-  - [ ] 2.4 `src/modes/cards.test.js` covering every case in the design's testing strategy.
+- [x] 2. Pure helpers, with unit tests
+  - [x] 2.1 `gridLayout(n, width, height, options)`.
+  - [x] 2.2 `randomSlot`, `deckCount`, `cardsLabel`.
+  - [x] 2.3 `riffleOrder` and `dealDelay`.
+  - [x] 2.4 `src/modes/cards.test.js` covering every case in the design's testing strategy.
   - **Test:** `npm test` passes the new Cards tests and all the old ones.
   - _Requirements: 3.1–3.3, 3.6, 1.2_
 
