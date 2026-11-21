@@ -33,11 +33,11 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - [x] 5.4 `destroy()`: kill all timelines and the float, reset the sparks, resolve any pending Promise, disconnect the observer, remove the elements and styles.
   - **Test:** With 12 names, Draw takes about 10 s. The three clues match the winner's name, and the name on the card matches the winner screen. Before each clue and before the name, searching the page (DevTools Elements, Ctrl+F) finds nothing. A long name wraps onto two lines on the card. With reduced motion on, the reveal is calm and about 5 s.
   - _Requirements: 2.2, 2.4, 5.1–5.3, 6.1–6.5, 7.4_
-- [ ] 6. Integration and polish
-  - [ ] 6.1 Switch between all 6 modes several times, with a draw in each. No leftover elements, styles, sounds or running animations.
-  - [ ] 6.2 Duplicates and removal: with `A, A, B, C` and remove winner on, one A is removed and the caption updates.
-  - [ ] 6.3 Fullscreen and resize during a walkout.
-  - [ ] 6.4 Layout at 1920x1080, 1366x768, 768px and 360px. Contrast of the clues and the card.
-  - [ ] 6.5 Confirm `core/picker.js` is unchanged since the first commit.
+- [x] 6. Integration and polish
+  - [x] 6.1 Switch between all 6 modes several times, with a draw in each. No leftover elements, styles, sounds or running animations.
+  - [x] 6.2 Duplicates and removal: with `A, A, B, C` and remove winner on, one A is removed and the caption updates.
+  - [x] 6.3 Fullscreen and resize during a walkout.
+  - [x] 6.4 Layout at 1920x1080, 1366x768, 768px and 360px. Contrast of the clues and the card.
+  - [x] 6.5 Confirm `core/picker.js` is unchanged since the first commit.
   - **Test:** Everything above works without a reload. Then commit and push.
   - _Requirements: 7.2–7.6_

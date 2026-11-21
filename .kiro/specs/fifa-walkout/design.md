@@ -179,3 +179,9 @@ maxFlashesPerSecond(times)             // -> the most flashes inside any 1 s win
 - **Card rise:** its tween uses `immediateRender: false`, so building the timeline doesn't hide the waiting card before it has slipped away.
 - **Long names:** a 46-letter name wraps onto two lines at 29px on a 389px card and fits its slot. The winner screen shows it in full.
 - **Destroy mid-walkout:** removes every element and the style tag, stops the `tunnel` and `roar` sounds, and resolves `play`.
+## Notes from Task 6
+- **Mode switching:** nine draws across all six modes (Walkout four times) left one mode root, one mode style tag and no running animations. Leaving Walkout stops its card float.
+- **Duplicates:** with `A, A, B, C` and remove winner on, an A win removed exactly one A and the caption went from 4 to 3 players.
+- **Fullscreen and resize:** the test browser refuses real fullscreen, so the stage was made to fill the window at 1.2 s (rush), 4.5 s (clues) and 7.3 s (card turn). Each time the card ended centered and inside the scene, and the name fit. A resize while the name is on the card now fits the name again.
+- **Layouts:** no scrollbars at 1920x1080; no sideways scrolling at 768 and 360 wide. Clues stay inside the scene at every size (the clue size is at least 40px). On a 360px phone, a 46-letter name shrinks to 13px on the card; the winner screen shows it in full.
+- **Contrast:** gold on the card's navy 11.1:1, white on navy 16.1:1, dark text on the gold back 12.6:1, gold on night 12.6:1, white on night 18.2:1.

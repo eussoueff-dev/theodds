@@ -742,6 +742,8 @@ export function mount(container) {
   resizeObserver = new ResizeObserver(() => {
     resize();
     if (!playing) gsap.set(el.card, waitingPose());
+    // A name already on the card (fullscreen during the hold) is fitted again.
+    if (el.name.textContent) fitCardName();
   });
   resizeObserver.observe(scene);
 
