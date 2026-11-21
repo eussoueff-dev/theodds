@@ -1,0 +1,43 @@
+# Tasks: Walkout Mode
+Work one task at a time. Finish and test each task before starting the next. Each task ends with a "Test" list for the host, then a commit and push to GitHub (`origin/master`).
+- [x] 1. New walkout sounds in `core/sound.js`
+  - [x] 1.1 Generate `tunnel`, `boom`, `hit` and `roar`, the same way as the existing sounds.
+  - [x] 1.2 Keep every existing sound and method unchanged. Add `stop(name)` for cutting long sounds short.
+  - **Test:** All existing tests pass. Every other mode sounds the same as before. In the console, after clicking the page once, `(await import('/src/core/sound.js')).createSound().play('tunnel')` (and `'boom'`, `'hit'`, `'roar'`) plays each sound. No temporary hook is needed.
+  - _Requirements: 3.2, 4.1, 5.1, 6.1, 7.4_
+- [ ] 2. Pure helpers, with unit tests
+  - [ ] 2.1 `nameClues(name)` with the skip rules.
+  - [ ] 2.2 `squadLabel(n)` and `cardSize(width, height)`.
+  - [ ] 2.3 `walkoutPlan(clueCount, reducedMotion)` and `maxFlashesPerSecond(times)`.
+  - [ ] 2.4 `src/modes/walkout.test.js` covering every case in the design's testing strategy.
+  - **Test:** `npm test` passes the new Walkout tests and all the old ones.
+  - _Requirements: 2.2, 4.2, 5.2, 5.3, 6.2, 6.5_
+- [ ] 3. Waiting state (`mount`, `preview`, styles, sizing)
+  - [ ] 3.1 Elements and styles: tunnel frames and mouth, rays canvas, spark canvas, flash, clue area, card back and face (with the 99 / LCK stats), caption. Theme tokens only.
+  - [ ] 3.2 `preview(names)`: caption and scene reset.
+  - [ ] 3.3 `ResizeObserver` sizing for the tunnel, card and rays.
+  - [ ] 3.4 The gentle card float.
+  - [ ] 3.5 Add Walkout to `MODES`, with a `play()` stub that resolves straight away.
+  - **Test:** Switch to Walkout. You see the dark tunnel with a glowing opening and a face-down gold card floating in front. With 0–1 names there is no caption; type names and "N players in the squad" updates. Resizing keeps everything centered and in proportion. The other five modes still work.
+  - _Requirements: 1.1–1.3, 7.1, 7.6_
+- [ ] 4. Tunnel and flare (first half of `play`)
+  - [ ] 4.1 The card sinks away, then the tunnel rush with the `tunnel` sound.
+  - [ ] 4.2 Flare 1: flash, rays, sparks and `boom`.
+  - [ ] 4.3 `play()` resolves after the flare for now, so the winner screen appears.
+  - **Test:** Press Draw. The view rushes down the tunnel, speeding up, for about 2.4 s, then the opening bursts into a gold flash with rays and sparks and a boom. Then the winner screen appears. Performance shows about 60fps during the rush and the flare. No winner name is in the page before the winner screen.
+  - _Requirements: 3.1–3.3, 4.1–4.3, 2.1, 2.3_
+- [ ] 5. Clues, card and name (the rest of `play`, `destroy`)
+  - [ ] 5.1 Clues written in one at a time, with `hit`.
+  - [ ] 5.2 The card rises, turns with `flip`, then the name is written in, fitted and slams in with flare 2, `boom` and `roar`; hold, resolve.
+  - [ ] 5.3 Reduced-motion version (about 5 s).
+  - [ ] 5.4 `destroy()`: kill all timelines and the float, reset the sparks, resolve any pending Promise, disconnect the observer, remove the elements and styles.
+  - **Test:** With 12 names, Draw takes about 10 s. The three clues match the winner's name, and the name on the card matches the winner screen. Before each clue and before the name, searching the page (DevTools Elements, Ctrl+F) finds nothing. A long name wraps onto two lines on the card. With reduced motion on, the reveal is calm and about 5 s.
+  - _Requirements: 2.2, 2.4, 5.1–5.3, 6.1–6.5, 7.4_
+- [ ] 6. Integration and polish
+  - [ ] 6.1 Switch between all 6 modes several times, with a draw in each. No leftover elements, styles, sounds or running animations.
+  - [ ] 6.2 Duplicates and removal: with `A, A, B, C` and remove winner on, one A is removed and the caption updates.
+  - [ ] 6.3 Fullscreen and resize during a walkout.
+  - [ ] 6.4 Layout at 1920x1080, 1366x768, 768px and 360px. Contrast of the clues and the card.
+  - [ ] 6.5 Confirm `core/picker.js` is unchanged since the first commit.
+  - **Test:** Everything above works without a reload. Then commit and push.
+  - _Requirements: 7.2–7.6_

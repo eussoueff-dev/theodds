@@ -12,6 +12,11 @@
 //   sound.play('flip');   // a card snapping face up (Cards mode)
 //   sound.play('clack');  // roulette ball hitting a deflector or fret
 //   sound.play('drop');   // roulette ball settling in its pocket
+//   sound.play('tunnel'); // Walkout: crowd murmur swelling into a whoosh (2.6 s)
+//   sound.play('boom');   // Walkout: a flare going off
+//   sound.play('hit');    // Walkout: a clue landing
+//   sound.play('roar');   // Walkout: the crowd roaring at the name
+//   sound.stop('tunnel'); // cut a long sound short (for example when a mode is destroyed)
 //   sound.startLoop('roll'); sound.setLoopRate('roll', 1.4); sound.stopLoop('roll');
 //   sound.setEnabled(false);
 
@@ -25,6 +30,7 @@ const MIN_GAP_MS = {
   tick: 25,
   card: 30,
   clack: 40,
+  hit: 60,
 };
 
 // Loop playback speed is kept in this range (1 = normal speed).
@@ -190,6 +196,134 @@ function makeDrop() {
   return normalize(samples, 0.8);
 }
 
+// ---------- Walkout sounds ----------
+
+// A simple one-pole low-pass filter: keeps the sound below `frequency` Hz.
+// Call the returned function once per sample.
+function lowPass(frequency) {
+  let value = 0;
+  return (input, cutoff = frequency) => {
+    const amount = 1 - Math.exp((-2 * Math.PI * cutoff) / SAMPLE_RATE);
+    value += amount * (input - value);
+    return value;
+  };
+}
+
+// The sound of a crowd far away: noise kept between about 250 Hz and
+// `top` Hz (voices), with a slow uneven wobble so it sounds like many people.
+function crowdNoise(top) {
+  const high = lowPass(top);
+  const low = lowPass(250);
+  return (t) => {
+    // Math.random is fine here: it only shapes the sound, never the result.
+    const noise = Math.random() * 2 - 1;
+    const band = high(noise) - low(noise);
+    const wobble = 0.7 + 0.12 * Math.sin(2 * Math.PI * 3.1 * t) + 0.1 * Math.sin(2 * Math.PI * 4.7 * t + 1) + 0.08 * Math.sin(2 * Math.PI * 7.3 * t + 2);
+    return band * wobble;
+  };
+}
+
+// Fade the first and last few milliseconds, so a sound never starts or
+// stops with a click.
+function softEdges(samples, ms = 8) {
+  const edge = Math.round((SAMPLE_RATE * ms) / 1000);
+  for (let i = 0; i < edge && i < samples.length; i++) {
+    const mix = i / edge;
+    samples[i] *= mix;
+    samples[samples.length - 1 - i] *= mix;
+  }
+  return samples;
+}
+
+// The tunnel: a distant crowd that swells as we walk, then a whoosh that
+// rises in pitch and peaks at 2.4 s (when the flare goes off).
+function makeTunnel() {
+  const duration = 2.6;
+  const peakAt = 2.4;
+  const whooshFrom = 1.5;
+  const length = Math.round(SAMPLE_RATE * duration);
+  const samples = new Float32Array(length);
+  const crowd = crowdNoise(1400);
+  const whooshFilter = lowPass(400);
+
+  for (let i = 0; i < length; i++) {
+    const t = i / SAMPLE_RATE;
+    const walked = Math.min(1, t / peakAt); // 0 to 1 along the tunnel
+    const afterPeak = t <= peakAt ? 1 : Math.exp(-(t - peakAt) / 0.08); // the crowd falls away too
+    let value = crowd(t) * (0.35 + 0.65 * walked * walked) * afterPeak * 5;
+
+    if (t >= whooshFrom) {
+      // The whoosh gets brighter and louder until the peak, then dies away fast.
+      const rise = Math.min(1, (t - whooshFrom) / (peakAt - whooshFrom));
+      const cutoff = 400 + 5600 * rise * rise;
+      const loudness = t <= peakAt ? rise * rise : Math.exp(-(t - peakAt) / 0.05);
+      value += whooshFilter(Math.random() * 2 - 1, cutoff) * loudness * 0.8;
+    }
+    samples[i] = value;
+  }
+
+  return softEdges(normalize(samples, 0.75), 20);
+}
+
+// A flare going off: a deep boom that drops in pitch, with a short burst
+// of noise on top for the "crack".
+function makeBoom() {
+  const duration = 0.9;
+  const length = Math.round(SAMPLE_RATE * duration);
+  const samples = new Float32Array(length);
+  const crack = lowPass(2200);
+  let phase = 0;
+
+  for (let i = 0; i < length; i++) {
+    const t = i / SAMPLE_RATE;
+    const frequency = 40 + 90 * Math.exp(-t / 0.12); // 130 Hz falling to 40 Hz
+    phase += (2 * Math.PI * frequency) / SAMPLE_RATE;
+    const attack = Math.min(1, t / 0.004);
+    const body = (Math.sin(phase) + 0.4 * Math.sin(phase * 0.5)) * attack * Math.exp(-t / 0.3);
+    const burst = crack(Math.random() * 2 - 1) * Math.exp(-t / 0.06) * 2.5;
+    samples[i] = body + burst;
+  }
+
+  return softEdges(normalize(samples, 0.9));
+}
+
+// A clue landing on the screen: a short low thud with a click on top.
+function makeHit() {
+  const duration = 0.15;
+  const length = Math.round(SAMPLE_RATE * duration);
+  const samples = new Float32Array(length);
+  let phase = 0;
+
+  for (let i = 0; i < length; i++) {
+    const t = i / SAMPLE_RATE;
+    phase += (2 * Math.PI * (55 + 45 * Math.exp(-t / 0.03))) / SAMPLE_RATE; // 100 Hz falling to 55 Hz
+    const thud = Math.sin(phase) * Math.exp(-t / 0.05);
+    const knock = Math.sin(2 * Math.PI * 320 * t) * Math.exp(-t / 0.015);
+    const click = (Math.random() * 2 - 1) * Math.exp(-t / 0.0015);
+    samples[i] = thud * 0.8 + knock * 0.35 + click * 0.4;
+  }
+
+  return softEdges(normalize(samples, 0.8), 2);
+}
+
+// The crowd roaring at the name: a bright, loud crowd that swells in
+// quickly and fades out slowly.
+function makeRoar() {
+  const duration = 1.8;
+  const length = Math.round(SAMPLE_RATE * duration);
+  const samples = new Float32Array(length);
+  const crowd = crowdNoise(3200);
+
+  for (let i = 0; i < length; i++) {
+    const t = i / SAMPLE_RATE;
+    const swell = Math.min(1, t / 0.15);
+    const fade = t < 0.4 ? 1 : Math.exp(-(t - 0.4) / 0.5);
+    samples[i] = crowd(t) * swell * fade;
+  }
+
+  return softEdges(normalize(samples, 0.7), 20);
+}
+
 // Scale the samples so the loudest point reaches `peak` (between 0 and 1).
 function normalize(samples, peak) {
   let loudest = 0;
@@ -263,6 +397,10 @@ export function createSound() {
     roll: new Howl({ src: [encodeWav(makeRoll())], format: ['wav'], volume: 0.5, loop: true }),
     clack: new Howl({ src: [encodeWav(makeClack())], format: ['wav'], volume: 0.6, pool: 6 }),
     drop: new Howl({ src: [encodeWav(makeDrop())], format: ['wav'], volume: 0.8 }),
+    tunnel: new Howl({ src: [encodeWav(makeTunnel())], format: ['wav'], volume: 0.6 }),
+    boom: new Howl({ src: [encodeWav(makeBoom())], format: ['wav'], volume: 0.9, pool: 3 }),
+    hit: new Howl({ src: [encodeWav(makeHit())], format: ['wav'], volume: 0.7, pool: 4 }),
+    roar: new Howl({ src: [encodeWav(makeRoar())], format: ['wav'], volume: 0.7 }),
   };
 
   let enabled = true; // sound is on by default
@@ -270,7 +408,7 @@ export function createSound() {
   const loops = {}; // name -> Howler id of the looping copy that is playing
 
   return {
-    // Play a sound by name ('tick', 'win', 'card' or 'flip').
+    // Play a sound by name (see the list at the top of this file).
     // Does nothing while sound is off.
     play(name) {
       if (!enabled || !sounds[name]) return;
@@ -304,6 +442,14 @@ export function createSound() {
       const id = loops[name];
       if (id === undefined) return;
       sounds[name].volume(Math.min(1, Math.max(0, volume)), id);
+    },
+
+    // Stop every playing copy of a sound, for example a long sound like
+    // 'tunnel' or 'roar' when a mode is destroyed mid-reveal.
+    stop(name) {
+      if (!sounds[name]) return;
+      sounds[name].stop();
+      delete loops[name];
     },
 
     // Stop a looping sound.
