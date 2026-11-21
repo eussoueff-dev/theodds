@@ -12,12 +12,12 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - [x] 2.4 `src/modes/walkout.test.js` covering every case in the design's testing strategy.
   - **Test:** `npm test` passes the new Walkout tests and all the old ones.
   - _Requirements: 2.2, 4.2, 5.2, 5.3, 6.2, 6.5_
-- [ ] 3. Waiting state (`mount`, `preview`, styles, sizing)
-  - [ ] 3.1 Elements and styles: tunnel frames and mouth, rays canvas, spark canvas, flash, clue area, card back and face (with the 99 / LCK stats), caption. Theme tokens only.
-  - [ ] 3.2 `preview(names)`: caption and scene reset.
-  - [ ] 3.3 `ResizeObserver` sizing for the tunnel, card and rays.
-  - [ ] 3.4 The gentle card float.
-  - [ ] 3.5 Add Walkout to `MODES`, with a `play()` stub that resolves straight away.
+- [x] 3. Waiting state (`mount`, `preview`, styles, sizing)
+  - [x] 3.1 Elements and styles: tunnel frames and mouth, rays canvas, spark canvas, flash, clue area, card back and face (with the 99 / LCK stats), caption. Theme tokens only.
+  - [x] 3.2 `preview(names)`: caption and scene reset.
+  - [x] 3.3 `ResizeObserver` sizing for the tunnel, card and rays.
+  - [x] 3.4 The gentle card float.
+  - [x] 3.5 Add Walkout to `MODES`, with a `play()` stub that resolves straight away.
   - **Test:** Switch to Walkout. You see the dark tunnel with a glowing opening and a face-down gold card floating in front. With 0–1 names there is no caption; type names and "N players in the squad" updates. Resizing keeps everything centered and in proportion. The other five modes still work.
   - _Requirements: 1.1–1.3, 7.1, 7.6_
 - [ ] 4. Tunnel and flare (first half of `play`)

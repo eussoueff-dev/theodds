@@ -15,6 +15,8 @@
 //   play(names, winner, options) -> Promise, resolves when the reveal ends
 //   destroy()
 
+import { gsap } from 'gsap';
+
 // ---------- Settings ----------
 
 export const CARD_ASPECT = 2 / 3; // width : height of the rating card
@@ -123,4 +125,642 @@ export function maxFlashesPerSecond(times) {
 // Round to milliseconds, so sums like 0.1 + 0.2 compare cleanly.
 function round(seconds) {
   return Math.round(seconds * 1000) / 1000;
+}
+
+// ---------- Styles (added on mount, removed on destroy) ----------
+
+const STYLE_ID = 'walkout-mode-styles';
+
+// The card's shield shape: flat top with clipped corners, pointed bottom.
+const SHIELD = 'polygon(9% 0, 91% 0, 100% 6%, 100% 83%, 50% 100%, 0 83%, 0 6%)';
+
+const CSS = `
+/* The whole mode: the scene on top, the caption below. */
+.walk {
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Everything the audience watches. The sizes below come from the scene
+   size (set by JS): --sw x --sh is the scene, --p the camera distance,
+   --depth the tunnel length, --card-w x --card-h the rating card. */
+.walk__scene {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-large);
+  background: var(--night);
+  perspective: var(--p, 700px);
+  perspective-origin: 50% 50%;
+}
+
+/* ----- The tunnel: four walls and the bright opening at the far end ----- */
+
+/* A point in the middle of the scene that the walls hang from. It moves
+   toward the viewer during the rush (GSAP sets its z). */
+.walk__tunnel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.walk__wall,
+.walk__mouth {
+  position: absolute;
+  backface-visibility: visible;
+}
+
+/* Side walls: --depth long, scene high, turned 90 degrees to run away from
+   the viewer. Dark concrete, a lamp every --lamp pixels, and the light from
+   the stadium spilling in at the far end. */
+.walk__wall--left,
+.walk__wall--right {
+  top: calc(var(--th) / -2);
+  width: var(--depth);
+  height: var(--th);
+  transform-origin: 0 50%;
+  transform: rotateY(90deg);
+  background:
+    linear-gradient(to bottom, color-mix(in srgb, var(--night) 70%, transparent), transparent 22%, transparent 70%, color-mix(in srgb, var(--night) 85%, transparent)),
+    repeating-linear-gradient(to right, transparent 0 calc(var(--lamp) - 34px), var(--floodlight) calc(var(--lamp) - 34px) calc(var(--lamp) - 30px), color-mix(in srgb, var(--gold-bright) 55%, transparent) calc(var(--lamp) - 30px) calc(var(--lamp) - 18px), var(--floodlight) calc(var(--lamp) - 18px) calc(var(--lamp) - 14px), transparent calc(var(--lamp) - 14px) var(--lamp)),
+    linear-gradient(to right, transparent 55%, color-mix(in srgb, var(--gold-bright) 30%, transparent)),
+    linear-gradient(to bottom, var(--stand), var(--night));
+}
+.walk__wall--left {
+  left: calc(var(--tw) / -2);
+}
+.walk__wall--right {
+  left: calc(var(--tw) / 2);
+}
+
+/* Ceiling and floor: scene wide, --depth long, tipped 90 degrees. */
+.walk__wall--top,
+.walk__wall--bottom {
+  left: calc(var(--tw) / -2);
+  width: var(--tw);
+  height: var(--depth);
+  transform-origin: 50% 0;
+  transform: rotateX(-90deg);
+}
+.walk__wall--top {
+  top: calc(var(--th) / -2);
+  /* A strip of lamps down the middle of the ceiling. */
+  background:
+    linear-gradient(to right, var(--night), transparent 25%, transparent 75%, var(--night)),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--lamp) - 60px), var(--gold-bright) calc(var(--lamp) - 60px) var(--lamp)) 50% 0 / 6% 100% no-repeat,
+    linear-gradient(to bottom, transparent 55%, color-mix(in srgb, var(--gold-bright) 25%, transparent)),
+    var(--stand);
+}
+.walk__wall--bottom {
+  top: calc(var(--th) / 2);
+  /* A dark floor with a faint shine from each lamp. */
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--lamp) - 90px), var(--floodlight) calc(var(--lamp) - 90px) var(--lamp)) 50% 0 / 40% 100% no-repeat,
+    linear-gradient(to bottom, transparent 50%, color-mix(in srgb, var(--gold) 30%, transparent)),
+    var(--night);
+}
+
+/* The way out, at the far end: the stadium floodlights. */
+.walk__mouth {
+  left: calc(var(--tw) / -2);
+  top: calc(var(--th) / -2);
+  width: var(--tw);
+  height: var(--th);
+  transform: translateZ(calc(var(--depth) * -1));
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 45%, var(--chalk), var(--gold-bright) 35%, var(--gold) 65%, color-mix(in srgb, var(--gold) 55%, var(--night)));
+}
+
+/* ----- Out in the stadium (after the first flare) ----- */
+.walk__stadium {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 12% 6%, var(--chalk) 0 0.6%, color-mix(in srgb, var(--gold-bright) 45%, transparent) 2.5%, transparent 22%),
+    radial-gradient(circle at 88% 6%, var(--chalk) 0 0.6%, color-mix(in srgb, var(--gold-bright) 45%, transparent) 2.5%, transparent 22%),
+    radial-gradient(ellipse 70% 50% at 50% 50%, color-mix(in srgb, var(--gold) 16%, transparent), transparent 70%),
+    radial-gradient(ellipse 120% 40% at 50% 115%, color-mix(in srgb, var(--gold) 14%, transparent), transparent 70%),
+    var(--night);
+}
+
+/* Light rays behind the card and the flares, painted once on a canvas. */
+.walk__rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--ray-size);
+  height: var(--ray-size);
+  margin-left: calc(var(--ray-size) / -2);
+  margin-top: calc(var(--ray-size) / -2);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* ----- The clues ----- */
+.walk__clues {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--clue) * 0.18);
+  padding: 0 5%;
+  pointer-events: none;
+}
+.walk__clue {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 0.22em;
+  font-size: var(--clue);
+  line-height: 1;
+  text-align: center;
+}
+.walk__clue-small {
+  font-family: var(--font-text);
+  font-weight: 600;
+  font-size: 0.36em;
+  color: var(--chalk);
+}
+.walk__clue-big {
+  font-family: var(--font-display);
+  font-weight: 900;
+  color: var(--gold);
+  text-shadow: 0 0 24px var(--gold-glow);
+}
+
+/* ----- The rating card ----- */
+
+/* Its own camera, so the card turns with a natural, gentle perspective. */
+.walk__card-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  perspective: calc(var(--card-h) * 2.6);
+  pointer-events: none;
+}
+
+/* Centered with margins, so GSAP owns its transform. */
+.walk__card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--card-w);
+  height: var(--card-h);
+  margin-left: calc(var(--card-w) / -2);
+  margin-top: calc(var(--card-h) / -2);
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+/* A soft gold glow behind the card (a clipped shape can't have a shadow). */
+.walk__card-glow {
+  position: absolute;
+  inset: -12% -22%;
+  background: radial-gradient(ellipse closest-side, var(--gold-glow), transparent);
+  opacity: 0.55;
+}
+
+/* The part that turns over. */
+.walk__inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.walk__back,
+.walk__face {
+  position: absolute;
+  inset: 0;
+  clip-path: ${SHIELD};
+  backface-visibility: hidden;
+}
+
+/* The back: polished gold, a dark inner outline, the ring and the wordmark. */
+.walk__back {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4%;
+  background: linear-gradient(155deg, var(--gold-bright), var(--gold) 45%, color-mix(in srgb, var(--gold) 70%, var(--night)));
+}
+.walk__back::before {
+  content: '';
+  position: absolute;
+  inset: 3.5%;
+  clip-path: ${SHIELD};
+  background: color-mix(in srgb, var(--gold) 45%, var(--night));
+}
+.walk__back::after {
+  content: '';
+  position: absolute;
+  inset: 4.6%;
+  clip-path: ${SHIELD};
+  background: linear-gradient(155deg, var(--gold-bright), var(--gold) 50%, color-mix(in srgb, var(--gold) 80%, var(--night)));
+}
+.walk__ring {
+  position: relative;
+  z-index: 1;
+  width: calc(var(--card-w) * 0.4);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, var(--night) 0 18%, transparent 19% 44%, var(--night) 45% 57%, transparent 58%);
+}
+.walk__wordmark {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: calc(var(--card-w) * 0.12);
+  line-height: 1;
+  color: var(--night);
+}
+
+/* The face: a gold edge around dark navy, the same for every entry. */
+.walk__face {
+  transform: rotateY(180deg);
+  background: linear-gradient(155deg, var(--gold-bright), var(--gold) 50%, color-mix(in srgb, var(--gold) 70%, var(--night)));
+  color: var(--gold);
+  font-family: var(--font-display);
+}
+.walk__face::before {
+  content: '';
+  position: absolute;
+  inset: 2.2%;
+  clip-path: ${SHIELD};
+  background:
+    radial-gradient(ellipse 80% 45% at 50% 18%, color-mix(in srgb, var(--gold) 22%, transparent), transparent),
+    repeating-linear-gradient(120deg, color-mix(in srgb, var(--gold) 6%, transparent) 0 2px, transparent 2px 14px),
+    var(--stand);
+}
+.walk__face > * {
+  position: absolute;
+  z-index: 1;
+}
+.walk__rating {
+  left: 13%;
+  top: 8%;
+  font-weight: 900;
+  font-size: calc(var(--card-w) * 0.25);
+  line-height: 0.9;
+}
+.walk__position {
+  left: 13%;
+  top: 30%;
+  width: calc(var(--card-w) * 0.17);
+  text-align: center;
+  font-weight: 700;
+  font-size: calc(var(--card-w) * 0.085);
+  line-height: 1;
+  color: var(--chalk);
+}
+.walk__crest {
+  right: 13%;
+  top: 10%;
+  width: calc(var(--card-w) * 0.36);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, var(--gold) 0 18%, transparent 19% 44%, var(--gold) 45% 57%, transparent 58%);
+  opacity: 0.9;
+}
+/* The name slot. It stays empty until the name reveal. */
+.walk__name {
+  left: 8%;
+  right: 8%;
+  top: 47%;
+  height: 17%;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0 0 18px var(--gold-glow);
+  overflow-wrap: normal;
+}
+.walk__name--wrap {
+  overflow-wrap: anywhere;
+}
+.walk__rule {
+  left: 18%;
+  right: 18%;
+  top: 66%;
+  height: 2px;
+  background: var(--gold);
+  opacity: 0.6;
+}
+.walk__stats {
+  left: 18%;
+  right: 18%;
+  top: 69%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 12%;
+  row-gap: calc(var(--card-w) * 0.012);
+  margin: 0;
+  font-size: calc(var(--card-w) * 0.068);
+  line-height: 1.1;
+}
+.walk__stat {
+  display: flex;
+  gap: 0.35em;
+}
+.walk__stat dt {
+  order: 2;
+  font-weight: 600;
+  color: var(--chalk);
+}
+.walk__stat dd {
+  margin: 0;
+  font-weight: 900;
+}
+
+/* ----- Effects on top ----- */
+.walk__sparks {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.walk__flash {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, var(--chalk), var(--gold-bright) 45%, var(--gold));
+  will-change: opacity;
+}
+
+/* ----- The caption ----- */
+.walk__caption {
+  min-height: 3rem;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--step-2);
+  line-height: 1.1;
+  color: var(--chalk);
+  text-align: center;
+}
+`;
+
+function addStyles() {
+  if (document.getElementById(STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = STYLE_ID;
+  style.textContent = CSS;
+  document.head.appendChild(style);
+}
+
+function removeStyles() {
+  document.getElementById(STYLE_ID)?.remove();
+}
+
+// The six stats on the card. Everyone gets 99 in everything (decision Q2):
+// it shows the crowd that every entry had the same chance.
+const STATS = ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY'];
+
+// ---------- State ----------
+
+let root = null; // the .walk element
+let scene = null;
+let el = {}; // the parts of the scene, by name
+let resizeObserver = null;
+let floatTween = null; // the waiting card's gentle float
+let playing = false; // true during a walkout
+let size = { sw: 0, sh: 0, p: 700, depth: 3500, card: { width: 0, height: 0 } };
+
+// ---------- Sizing ----------
+
+// Work out every size from the scene size and hand them to the CSS.
+function resize() {
+  if (!scene) return;
+  const sw = scene.clientWidth;
+  const sh = scene.clientHeight;
+  if (!sw || !sh) return;
+
+  const p = Math.round(Math.max(sh, sw * 0.5) * 0.8); // camera distance
+  const depth = p * 5; // tunnel length: the far end looks about 1/6 size
+  const card = cardSize(sw, sh);
+  const raySize = Math.ceil(Math.hypot(sw, sh) * 1.1);
+  size = { sw, sh, p, depth, card, raySize };
+
+  const vars = {
+    '--sw': `${sw}px`,
+    '--sh': `${sh}px`,
+    '--tw': `${sw + 4}px`, // a little wider than the scene, so its front edge never shows
+    '--th': `${sh + 4}px`,
+    '--p': `${p}px`,
+    '--depth': `${depth}px`,
+    '--lamp': `${Math.round(depth / 9)}px`,
+    '--card-w': `${card.width}px`,
+    '--card-h': `${card.height}px`,
+    '--ray-size': `${raySize}px`,
+    '--clue': `${Math.round(Math.max(40, Math.min(sh * 0.12, sw * 0.1)))}px`,
+  };
+  for (const [name, value] of Object.entries(vars)) scene.style.setProperty(name, value);
+  paintRays();
+}
+
+// Thin gold rays fading out from the middle. Painted once per size, then
+// only turned, scaled and faded.
+function paintRays() {
+  const canvas = el.rays;
+  const { raySize } = size;
+  if (!canvas || !raySize) return;
+  canvas.width = raySize;
+  canvas.height = raySize;
+  const context = canvas.getContext('2d');
+  const tokens = getComputedStyle(document.documentElement);
+  const bright = tokens.getPropertyValue('--gold-bright').trim() || '#ffe08a';
+  const middle = raySize / 2;
+
+  const light = context.createRadialGradient(middle, middle, 0, middle, middle, middle);
+  light.addColorStop(0, bright);
+  light.addColorStop(1, 'transparent');
+  context.fillStyle = light;
+
+  const rays = 18;
+  const halfWidth = (Math.PI / 180) * 2.2; // each ray is about 4.4 degrees wide
+  context.globalAlpha = 0.55;
+  for (let i = 0; i < rays; i++) {
+    const angle = (i / rays) * Math.PI * 2;
+    context.beginPath();
+    context.moveTo(middle, middle);
+    context.arc(middle, middle, middle, angle - halfWidth, angle + halfWidth);
+    context.closePath();
+    context.fill();
+  }
+}
+
+// ---------- Waiting state ----------
+
+// The card waiting in front of the tunnel: small, face down and low enough
+// that the light of the way out shines over its top.
+function waitingPose() {
+  return { x: 0, y: size.sh * 0.14, scale: 0.42, opacity: 1 };
+}
+
+function startFloat() {
+  floatTween?.kill();
+  if (!el.card) return;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced) return;
+  // A slow, gentle bob. yPercent, so it adds to the waiting pose's y.
+  floatTween = gsap.fromTo(el.card, { yPercent: -1 }, { yPercent: 1, duration: 3, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+}
+
+// Put every part of the scene back where it starts, with no names in it.
+function resetScene() {
+  gsap.killTweensOf([el.tunnel, el.stadium, el.rays, el.flash, el.card, el.inner, el.name, el.clues, el.back, el.face]);
+  gsap.set(el.tunnel, { z: 0, opacity: 1 });
+  gsap.set([el.stadium, el.rays, el.flash], { opacity: 0 });
+  gsap.set(el.card, { ...waitingPose(), yPercent: 0, rotation: 0 });
+  gsap.set(el.inner, { rotationY: 0 });
+  gsap.set([el.back, el.face], { opacity: 1 });
+  el.clues.replaceChildren();
+  el.name.textContent = '';
+  startFloat();
+}
+
+// ---------- Building the elements ----------
+
+function buildScene() {
+  root = document.createElement('div');
+  root.className = 'walk';
+  root.innerHTML = `
+    <div class="walk__scene" aria-hidden="true">
+      <div class="walk__stadium"></div>
+      <div class="walk__tunnel">
+        <div class="walk__wall walk__wall--left"></div>
+        <div class="walk__wall walk__wall--right"></div>
+        <div class="walk__wall walk__wall--top"></div>
+        <div class="walk__wall walk__wall--bottom"></div>
+        <div class="walk__mouth"></div>
+      </div>
+      <canvas class="walk__rays"></canvas>
+      <div class="walk__clues"></div>
+      <div class="walk__card-stage">
+        <div class="walk__card">
+          <div class="walk__card-glow"></div>
+          <div class="walk__inner">
+            <div class="walk__back">
+              <div class="walk__ring"></div>
+              <div class="walk__wordmark">The Odds</div>
+            </div>
+            <div class="walk__face">
+              <div class="walk__rating">99</div>
+              <div class="walk__position">LCK</div>
+              <div class="walk__crest"></div>
+              <div class="walk__name"></div>
+              <div class="walk__rule"></div>
+              <dl class="walk__stats"></dl>
+            </div>
+          </div>
+        </div>
+      </div>
+      <canvas class="walk__sparks"></canvas>
+      <div class="walk__flash"></div>
+    </div>
+    <p class="walk__caption" aria-live="polite"></p>
+  `;
+
+  const pick = (selector) => root.querySelector(selector);
+  scene = pick('.walk__scene');
+  el = {
+    stadium: pick('.walk__stadium'),
+    tunnel: pick('.walk__tunnel'),
+    rays: pick('.walk__rays'),
+    clues: pick('.walk__clues'),
+    card: pick('.walk__card'),
+    glow: pick('.walk__card-glow'),
+    inner: pick('.walk__inner'),
+    back: pick('.walk__back'),
+    face: pick('.walk__face'),
+    name: pick('.walk__name'),
+    sparks: pick('.walk__sparks'),
+    flash: pick('.walk__flash'),
+    caption: pick('.walk__caption'),
+  };
+
+  // The stats: "99 PAC" and so on, the same on every card.
+  pick('.walk__stats').replaceChildren(
+    ...STATS.map((label) => {
+      const stat = document.createElement('div');
+      stat.className = 'walk__stat';
+      const term = document.createElement('dt');
+      term.textContent = label;
+      const value = document.createElement('dd');
+      value.textContent = '99';
+      stat.append(term, value);
+      return stat;
+    })
+  );
+}
+
+// ---------- Mode interface ----------
+
+export function mount(container) {
+  addStyles();
+  buildScene();
+  container.replaceChildren(root);
+  resize();
+  resetScene();
+
+  resizeObserver = new ResizeObserver(() => {
+    resize();
+    if (!playing) gsap.set(el.card, waitingPose());
+  });
+  resizeObserver.observe(scene);
+}
+
+// Show the waiting tunnel for this list. Never picks or stores a winner.
+export function preview(names) {
+  if (!root) return; // not mounted (for example just destroyed)
+  if (!playing) resetScene();
+  el.caption.textContent = squadLabel(names.length);
+}
+
+// TEMPORARY (Task 3): the walkout itself comes in Tasks 4 and 5.
+export function play(names, winner) {
+  if (!names.includes(winner)) {
+    return Promise.reject(new Error(`The winner "${winner}" is not in the squad.`));
+  }
+  return Promise.resolve();
+}
+
+export function destroy() {
+  floatTween?.kill();
+  floatTween = null;
+  if (el.tunnel) {
+    gsap.killTweensOf([el.tunnel, el.stadium, el.rays, el.flash, el.card, el.inner, el.name, el.clues, el.back, el.face]);
+  }
+  playing = false;
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  root?.remove();
+  root = null;
+  scene = null;
+  el = {};
+  removeStyles();
 }

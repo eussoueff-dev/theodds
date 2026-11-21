@@ -29,6 +29,7 @@ const MODES = {
   cards: { label: 'Cards', load: () => import('./modes/cards.js') },
   roulette: { label: 'Roulette', load: () => import('./modes/roulette.js') },
   multipick: { label: 'Multi-pick', load: () => import('./modes/multipick.js') },
+  walkout: { label: 'Walkout', load: () => import('./modes/walkout.js') },
 };
 
 const DEFAULT_MODE = 'crate';

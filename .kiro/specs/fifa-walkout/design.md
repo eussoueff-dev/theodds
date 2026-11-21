@@ -17,9 +17,10 @@ names -> pickWinner (fair, decided here) -> walkout.play(names, winner) -> showW
 ```
 .walk                                fills the mode container; grid: scene (1fr) / caption (auto)
 ├── .walk__scene                     position: relative; overflow: hidden; perspective: 600px
+│   ├── .walk__stadium               out in the stadium: floodlights, shown after flare 1
 │   ├── .walk__tunnel                preserve-3d; MOVES toward the viewer (translateZ)
-│   │   ├── .walk__mouth             the bright opening at the far end (radial gradient)
-│   │   └── .walk__arch × 8          tunnel frames: a ceiling light strip and two wall strips each
+│   │   ├── .walk__wall × 4          left, right, ceiling, floor
+│   │   └── .walk__mouth             the bright opening at the far end
 │   ├── .walk__rays                  canvas: light rays, painted once, rotated and faded
 │   ├── .walk__sparks                canvas for canvas-confetti (no worker)
 │   ├── .walk__flash                 full-scene white-gold flash (opacity only)
@@ -31,11 +32,16 @@ names -> pickWinner (fair, decided here) -> walkout.play(names, winner) -> showW
 └── .walk__caption                   "48 players in the squad"
 ```
 ## The tunnel
-- **Frames:** 8 `.walk__arch` elements, each a rectangle with an arched top (`border-radius` on the top corners), spaced 400px apart in depth (`translateZ(-i × 400px)`). Each has a thin `--floodlight` strip along the ceiling and two along the walls, drawn with gradients. Far frames are dimmer (static opacity from 1 down to 0.25), which gives a sense of fog.
-- **Mouth:** a large rectangle at the far end (`translateZ(-3400px)`) filled with a radial gradient from `--gold-bright` to transparent. It looks like the stadium lights at the end of the tunnel.
-- **Rush:** the whole `.walk__tunnel` moves toward the viewer (`translateZ` from 0 to 3200px) with an `expo.in` ease, so the walk starts slowly and speeds up. Frames pass the viewer and are hidden by the browser once they are behind the camera. Each frame also fades out just before it passes, so nothing flickers at the edge.
-- **Cost:** 9 simple boxes moved as one 3D layer. No canvas is redrawn.
-- **Sizing:** the frame width and height are CSS variables from the scene size (`--tw`, `--th`), set by a `ResizeObserver`, so the tunnel fills the stage at any aspect.
+*(Changed in Task 3: four long walls instead of eight separate frames. Walls give a real corridor with lamps rushing past, using fewer elements.)*
+- **Walls:** four planes hang from `.walk__tunnel`: left and right walls (`rotateY(90deg)`), ceiling and floor (`rotateX(-90deg)`). Each is `--depth` long and runs away from the viewer, starting at the edge of the scene.
+  - Side walls: dark navy, darker at the top and bottom, with a lamp strip every `--lamp` pixels (`--depth / 9`) and the stadium light spilling in at the far end.
+  - Ceiling: a line of lamps down the middle. Floor: dark, with a faint shine under each lamp.
+  - All of it is static gradients, painted once.
+- **Mouth:** a rectangle at the far end (`translateZ(-depth)`) with a bright `--chalk` / `--gold-bright` / `--gold` glow: the floodlights at the end of the tunnel.
+- **Sizes (ResizeObserver):** the camera distance `--p` is `0.8 × max(scene height, half the scene width)` and `--depth` is `5 × --p`, so the far end looks about a sixth of the size at any aspect. The walls are 4px wider and taller than the scene, so their front edges never show.
+- **Rush:** the whole `.walk__tunnel` moves toward the viewer (`z` from 0 to `depth − 0.9 × p`), with an `expo.in` ease. The distance is read from the current size on every frame, so a resize mid-rush still ends at the mouth.
+- **Waiting pose:** the face-down card at 42% size, a little below the middle, so the light of the way out shines over its top. It bobs gently (`yPercent ±1`, 3 s), except with reduced motion.
+- **Cost:** five boxes moved as one 3D layer. No canvas is redrawn.
 ## Flash effects
 - **Flash:** `.walk__flash` is a radial gradient from white to `--gold-bright` to `--gold`. A flash is opacity 0 → 1 in 0.07 s and back to 0 in 0.45 s, the same as the winner screen.
 - **Rays:** `.walk__rays` is painted once on mount (and on resize) with 18 thin gold wedges fading outward from the center. During a flare it fades in, rotates slowly (`rotation` +20°) and scales from 0.6 to 1.2, then fades out.
