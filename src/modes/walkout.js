@@ -16,6 +16,7 @@
 //   destroy()
 
 import { gsap } from 'gsap';
+import confetti from 'canvas-confetti';
 
 // ---------- Settings ----------
 
@@ -279,6 +280,8 @@ const CSS = `
   gap: calc(var(--clue) * 0.18);
   padding: 0 5%;
   pointer-events: none;
+  /* A soft dark pool behind the clues, so the rays never cut through the text. */
+  background: radial-gradient(ellipse 45% 40% at 50% 50%, color-mix(in srgb, var(--night) 80%, transparent), transparent);
 }
 .walk__clue {
   display: flex;
@@ -293,7 +296,7 @@ const CSS = `
 .walk__clue-small {
   font-family: var(--font-text);
   font-weight: 600;
-  font-size: 0.36em;
+  font-size: 0.42em;
   color: var(--chalk);
 }
 .walk__clue-big {
@@ -548,6 +551,11 @@ let el = {}; // the parts of the scene, by name
 let resizeObserver = null;
 let floatTween = null; // the waiting card's gentle float
 let playing = false; // true during a walkout
+let timeline = null; // the running walkout
+let finishPlay = null; // resolves the Promise returned by play()
+let activeSound = null; // the sound helper of the running walkout, to stop long sounds
+let fire = null; // canvas-confetti on the spark canvas
+const rush = { progress: 0 }; // 0 at the start of the tunnel, 1 at the way out
 let size = { sw: 0, sh: 0, p: 700, depth: 3500, card: { width: 0, height: 0 } };
 
 // ---------- Sizing ----------
@@ -632,8 +640,12 @@ function startFloat() {
 
 // Put every part of the scene back where it starts, with no names in it.
 function resetScene() {
-  gsap.killTweensOf([el.tunnel, el.stadium, el.rays, el.flash, el.card, el.inner, el.name, el.clues, el.back, el.face]);
+  gsap.killTweensOf([el.tunnel, el.stadium, el.rays, el.flash, el.card, el.glow, el.inner, el.name, el.clues, el.back, el.face, rush]);
+  rush.progress = 0;
   gsap.set(el.tunnel, { z: 0, opacity: 1 });
+  gsap.set(el.clues, { opacity: 1, y: 0 });
+  gsap.set(el.glow, { opacity: 0.55 });
+  gsap.set(el.name, { opacity: 1, scale: 1 });
   gsap.set([el.stadium, el.rays, el.flash], { opacity: 0 });
   gsap.set(el.card, { ...waitingPose(), yPercent: 0, rotation: 0 });
   gsap.set(el.inner, { rotationY: 0 });
@@ -732,6 +744,9 @@ export function mount(container) {
     if (!playing) gsap.set(el.card, waitingPose());
   });
   resizeObserver.observe(scene);
+
+  // Sparks on a canvas inside the scene. No worker (see core/winner.js).
+  fire = confetti.create(el.sparks, { resize: true, useWorker: false });
 }
 
 // Show the waiting tunnel for this list. Never picks or stores a winner.
@@ -741,21 +756,39 @@ export function preview(names) {
   el.caption.textContent = squadLabel(names.length);
 }
 
-// TEMPORARY (Task 3): the walkout itself comes in Tasks 4 and 5.
-export function play(names, winner) {
+// The walkout: tunnel, flare, clues, the card turning over, the name.
+// `winner` was chosen by core/picker.js before this was called.
+export function play(names, winner, { sound, reducedMotion = false } = {}) {
   if (!names.includes(winner)) {
     return Promise.reject(new Error(`The winner "${winner}" is not in the squad.`));
   }
-  return Promise.resolve();
+  if (!root) return Promise.resolve();
+
+  stopWalkout();
+  resetScene();
+  floatTween?.kill();
+  floatTween = null;
+  playing = true;
+  activeSound = sound || null;
+
+  return new Promise((resolve) => {
+    finishPlay = resolve;
+    const clues = nameClues(winner);
+    const plan = walkoutPlan(clues.length, reducedMotion);
+    timeline = gsap.timeline({ onComplete: endPlay });
+    if (reducedMotion) addCalmWalkout(timeline, plan, clues, winner, sound);
+    else addWalkout(timeline, plan, clues, winner, sound);
+  });
 }
 
 export function destroy() {
+  stopWalkout();
+  // Never leave main.js waiting on a play() that can no longer finish.
+  endPlay();
   floatTween?.kill();
   floatTween = null;
-  if (el.tunnel) {
-    gsap.killTweensOf([el.tunnel, el.stadium, el.rays, el.flash, el.card, el.inner, el.name, el.clues, el.back, el.face]);
-  }
-  playing = false;
+  fire?.reset();
+  fire = null;
   resizeObserver?.disconnect();
   resizeObserver = null;
   root?.remove();
@@ -763,4 +796,205 @@ export function destroy() {
   scene = null;
   el = {};
   removeStyles();
+}
+
+// ---------- The walkout ----------
+
+// How far the tunnel moves toward the viewer: until the way out is close.
+const rushDistance = () => size.depth - size.p * 0.9;
+
+// Move the tunnel to where the rush has got to. Read from the current size
+// every frame, so a resize mid-rush still ends at the way out.
+function placeTunnel() {
+  gsap.set(el.tunnel, { z: rush.progress * rushDistance() });
+}
+
+function addWalkout(tl, plan, clues, winner, sound) {
+  const { sh } = size;
+
+  // 1. The card slips away into the dark, and we walk down the tunnel,
+  //    slowly at first, then faster and faster.
+  tl.call(() => sound?.play('tunnel'), null, 0);
+  tl.to(el.card, { y: `+=${sh * 0.2}`, scale: 0.3, opacity: 0, duration: 0.4, ease: 'power2.in' }, 0);
+  tl.to(rush, { progress: 1, duration: plan.rush.duration, ease: 'power3.in', onUpdate: placeTunnel }, 0);
+
+  // 2. Out into the light: flare 1. At the brightest moment the tunnel is
+  //    swapped for the stadium behind the flash.
+  addFlare(tl, plan.flare.at, sound, 0.5);
+  tl.set(el.tunnel, { opacity: 0 }, plan.flare.at + 0.07);
+  tl.set(el.stadium, { opacity: 1 }, plan.flare.at + 0.07);
+  // The rays keep turning slowly until the end.
+  tl.to(el.rays, { rotation: '+=40', duration: plan.total - plan.flare.at, ease: 'none' }, plan.flare.at);
+
+  // 3. The clues, one at a time.
+  const rows = buildClueRows(clues.length);
+  clues.forEach((clue, i) => {
+    const { at } = plan.clues[i];
+    tl.call(() => writeClue(rows[i], clue), null, at);
+    tl.fromTo(rows[i], { opacity: 0, scale: 1.5 }, { opacity: 1, scale: 1, duration: 0.22, ease: 'power3.in' }, at);
+    tl.call(() => sound?.play('hit'), null, at + 0.2);
+  });
+
+  // 4. The clues lift away and the card rises in, face down, then turns over.
+  tl.to(el.clues, { opacity: 0, y: -sh * 0.08, duration: 0.4, ease: 'power2.in' }, plan.rise.at);
+  tl.fromTo(
+    el.card,
+    { x: 0, y: sh * 0.3, yPercent: 0, scale: 0.7, opacity: 0 },
+    // immediateRender: false, so the card isn't hidden before it has slipped away.
+    { y: 0, scale: 1, opacity: 1, duration: plan.rise.duration, ease: 'power3.out', immediateRender: false },
+    plan.rise.at
+  );
+  tl.to(el.inner, { rotationY: 180, duration: plan.turn.duration, ease: 'power2.inOut' }, plan.turn.at);
+  tl.call(() => sound?.play('flip'), null, plan.turn.at + plan.turn.duration - 0.05);
+
+  // 5. The name lands, with flare 2 and the crowd roaring.
+  addName(tl, plan.name.at, winner, { from: 1.35, ease: 'back.out(2)' });
+  addFlare(tl, plan.name.at, sound, 0.5);
+  tl.call(() => sound?.play('roar'), null, plan.name.at);
+  tl.to(el.glow, { opacity: 1, duration: 0.4 }, plan.name.at);
+
+  // 6. Hold, so everyone can read it.
+  tl.to({}, { duration: plan.hold.duration }, plan.hold.at);
+}
+
+// Reduced motion: no rush, no flashes, no rays or sparks. Calm fades only.
+function addCalmWalkout(tl, plan, clues, winner, sound) {
+  tl.to(el.card, { opacity: 0, duration: 0.3 }, 0);
+  tl.to(el.tunnel, { opacity: 0, duration: plan.rush.duration }, 0);
+  tl.to(el.stadium, { opacity: 1, duration: plan.rush.duration }, 0);
+
+  const rows = buildClueRows(clues.length);
+  clues.forEach((clue, i) => {
+    const { at } = plan.clues[i];
+    tl.call(() => writeClue(rows[i], clue), null, at);
+    tl.fromTo(rows[i], { opacity: 0 }, { opacity: 1, duration: 0.3 }, at);
+    tl.call(() => sound?.play('hit'), null, at);
+  });
+
+  tl.to(el.clues, { opacity: 0, duration: 0.3 }, plan.rise.at);
+  tl.fromTo(
+    el.card,
+    { x: 0, y: 0, yPercent: 0, scale: 1, opacity: 0 },
+    { opacity: 1, duration: plan.rise.duration, immediateRender: false },
+    plan.rise.at
+  );
+  // The back fades into the face, with no 3D turn.
+  tl.to(el.card, { opacity: 0, duration: plan.turn.duration / 2 }, plan.turn.at);
+  tl.set(el.inner, { rotationY: 180 }, plan.turn.at + plan.turn.duration / 2);
+  tl.to(el.card, { opacity: 1, duration: plan.turn.duration / 2 }, plan.turn.at + plan.turn.duration / 2);
+  tl.call(() => sound?.play('flip'), null, plan.turn.at + plan.turn.duration);
+
+  addName(tl, plan.name.at, winner, { from: 1, ease: 'none' });
+  tl.call(() => sound?.play('roar'), null, plan.name.at);
+  tl.to({}, { duration: plan.hold.duration }, plan.hold.at);
+}
+
+// A flare: a flash, rays bursting out, sparks and a boom.
+// originY: where the sparks start, as a share of the scene height.
+function addFlare(tl, at, sound, originY) {
+  tl.call(() => sound?.play('boom'), null, at);
+  tl.fromTo(el.flash, { opacity: 0 }, { opacity: 1, duration: 0.07, ease: 'power1.in', immediateRender: false }, at);
+  tl.to(el.flash, { opacity: 0, duration: 0.45, ease: 'power2.out' }, at + 0.07);
+  tl.fromTo(el.rays, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.1, duration: 0.35, ease: 'power2.out', immediateRender: false }, at);
+  tl.to(el.rays, { opacity: 0.4, scale: 1, duration: 0.9, ease: 'power1.out' }, at + 0.35);
+  tl.call(() => fireSparks(originY), null, at + 0.05);
+}
+
+// Write the winner's name in at `at` (not before), fit it, and bring it in.
+function addName(tl, at, winner, { from, ease }) {
+  tl.call(
+    () => {
+      el.name.textContent = winner; // textContent, so a name can't inject HTML
+      fitCardName();
+    },
+    null,
+    at
+  );
+  tl.fromTo(el.name, { opacity: 0, scale: from }, { opacity: 1, scale: 1, duration: 0.35, ease }, at);
+}
+
+// One empty, hidden row per clue. They are filled in only as they appear.
+function buildClueRows(count) {
+  const rows = Array.from({ length: count }, () => {
+    const row = document.createElement('p');
+    row.className = 'walk__clue';
+    row.style.opacity = '0';
+    return row;
+  });
+  el.clues.replaceChildren(...rows);
+  return rows;
+}
+
+function writeClue(row, { lead, value, tail }) {
+  const parts = [];
+  if (lead) parts.push(textSpan('walk__clue-small', lead));
+  parts.push(textSpan('walk__clue-big', value));
+  if (tail) parts.push(textSpan('walk__clue-small', tail));
+  row.replaceChildren(...parts);
+}
+
+function textSpan(className, text) {
+  const span = document.createElement('span');
+  span.className = className;
+  span.textContent = text;
+  return span;
+}
+
+// Make the name as big as it can be inside its slot on the card:
+// 1. On one line, if that keeps it at least 8% of the card width.
+// 2. Otherwise wrapped between words onto two lines, shrunk until it fits.
+// Words are only broken in the middle as a last resort.
+function fitCardName() {
+  const nameEl = el.name;
+  const cardWidth = size.card.width;
+  const slotWidth = nameEl.clientWidth;
+  const slotHeight = nameEl.clientHeight;
+  const start = cardWidth * 0.14;
+
+  nameEl.classList.remove('walk__name--wrap');
+  nameEl.style.whiteSpace = 'nowrap';
+  nameEl.style.fontSize = `${start}px`;
+  const oneLine = start * Math.min(1, slotWidth / nameEl.scrollWidth);
+  if (oneLine >= cardWidth * 0.08) {
+    nameEl.style.fontSize = `${Math.floor(oneLine)}px`;
+    return;
+  }
+
+  nameEl.style.whiteSpace = 'normal';
+  let fontSize = start;
+  const fits = () => nameEl.scrollWidth <= slotWidth && nameEl.scrollHeight <= slotHeight;
+  for (let i = 0; i < 40 && !fits(); i++) {
+    fontSize *= 0.94;
+    nameEl.style.fontSize = `${fontSize}px`;
+  }
+  if (!fits()) nameEl.classList.add('walk__name--wrap'); // a single very long word
+  nameEl.style.fontSize = `${Math.floor(fontSize)}px`;
+}
+
+// Gold and white sparks bursting out. Looks only: Math.random() inside
+// canvas-confetti decides where each spark flies.
+function fireSparks(originY) {
+  if (!fire) return;
+  const tokens = getComputedStyle(document.documentElement);
+  const colors = ['--gold', '--gold-bright', '--chalk'].map((name) => tokens.getPropertyValue(name).trim()).filter(Boolean);
+  const burst = { spread: 360, gravity: 0.55, decay: 0.9, ticks: 150, shapes: ['circle'], colors, origin: { x: 0.5, y: originY } };
+  fire({ ...burst, particleCount: 90, startVelocity: 42, scalar: 0.8 });
+  fire({ ...burst, particleCount: 60, startVelocity: 24, scalar: 0.55 });
+}
+
+function stopWalkout() {
+  timeline?.kill();
+  timeline = null;
+  activeSound?.stop?.('tunnel');
+  activeSound?.stop?.('roar');
+  activeSound = null;
+}
+
+function endPlay() {
+  timeline = null;
+  activeSound = null;
+  playing = false;
+  const resolve = finishPlay;
+  finishPlay = null;
+  if (resolve) resolve();
 }

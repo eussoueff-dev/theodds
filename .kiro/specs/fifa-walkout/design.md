@@ -39,7 +39,7 @@ names -> pickWinner (fair, decided here) -> walkout.play(names, winner) -> showW
   - All of it is static gradients, painted once.
 - **Mouth:** a rectangle at the far end (`translateZ(-depth)`) with a bright `--chalk` / `--gold-bright` / `--gold` glow: the floodlights at the end of the tunnel.
 - **Sizes (ResizeObserver):** the camera distance `--p` is `0.8 × max(scene height, half the scene width)` and `--depth` is `5 × --p`, so the far end looks about a sixth of the size at any aspect. The walls are 4px wider and taller than the scene, so their front edges never show.
-- **Rush:** the whole `.walk__tunnel` moves toward the viewer (`z` from 0 to `depth − 0.9 × p`), with an `expo.in` ease. The distance is read from the current size on every frame, so a resize mid-rush still ends at the mouth.
+- **Rush:** the whole `.walk__tunnel` moves toward the viewer (`z` from 0 to `depth − 0.9 × p`), with a `power3.in` ease (slow at first, then faster and faster; `expo.in` barely moved for the first half). The distance is read from the current size on every frame, so a resize mid-rush still ends at the mouth.
 - **Waiting pose:** the face-down card at 42% size, a little below the middle, so the light of the way out shines over its top. It bobs gently (`yPercent ±1`, 3 s), except with reduced motion.
 - **Cost:** five boxes moved as one 3D layer. No canvas is redrawn.
 ## Flash effects
@@ -99,7 +99,7 @@ The card turn reuses `flip`. The tunnel swell is built into the `tunnel` sound, 
 ```
 0.00 s  check that `winner` is in `names` (throws if not); stop the float
 0.00 s  the card sinks and fades out (0.4 s); `tunnel` sound
-0.00 s  rush: the tunnel moves toward the viewer, expo.in        (2.4 s)
+0.00 s  rush: the tunnel moves toward the viewer, power3.in      (2.4 s)
 2.40 s  flare 1: flash, rays, sparks, `boom`                        (0.6 s)
 3.00 s  clue 1 is written in and slams in (scale 1.4 → 1, opacity), `hit`, hold (1.2 s)
 4.20 s  clue 2                                                       (1.2 s)
@@ -171,3 +171,11 @@ maxFlashesPerSecond(times)             // -> the most flashes inside any 1 s win
 - fullscreen and resize during a walkout;
 - layouts at 1920x1080, 1366x768, 768px and 360px, and contrast;
 - `core/picker.js` unchanged (`git diff` against the first commit).
+## Notes from Tasks 4 and 5
+- **Measured:** with 12 names at 1920x1080 the winner screen opens 9.7 s after Draw, at 59–60 fps. The only slow frame (83 ms) is on the very first walkout after a page load; later walkouts have none. With reduced motion it takes 5.2 s, with no flash, rays, sparks or tunnel movement.
+- **Stadium swap:** at the brightest moment of flare 1 (0.07 s in), the tunnel is hidden and `.walk__stadium` (two floodlights and a warm haze) is shown behind the flash.
+- **Rays:** after each flare they settle at 40% opacity and keep turning slowly (+40 degrees) until the end, behind the clues and the card.
+- **Clues:** the small words are 0.42 of the clue size, with a soft dark pool behind the clue area so the rays never cut through the text.
+- **Card rise:** its tween uses `immediateRender: false`, so building the timeline doesn't hide the waiting card before it has slipped away.
+- **Long names:** a 46-letter name wraps onto two lines at 29px on a 389px card and fits its slot. The winner screen shows it in full.
+- **Destroy mid-walkout:** removes every element and the style tag, stops the `tunnel` and `roar` sounds, and resolves `play`.

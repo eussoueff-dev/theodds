@@ -20,17 +20,17 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - [x] 3.5 Add Walkout to `MODES`, with a `play()` stub that resolves straight away.
   - **Test:** Switch to Walkout. You see the dark tunnel with a glowing opening and a face-down gold card floating in front. With 0–1 names there is no caption; type names and "N players in the squad" updates. Resizing keeps everything centered and in proportion. The other five modes still work.
   - _Requirements: 1.1–1.3, 7.1, 7.6_
-- [ ] 4. Tunnel and flare (first half of `play`)
-  - [ ] 4.1 The card sinks away, then the tunnel rush with the `tunnel` sound.
-  - [ ] 4.2 Flare 1: flash, rays, sparks and `boom`.
-  - [ ] 4.3 `play()` resolves after the flare for now, so the winner screen appears.
+- [x] 4. Tunnel and flare (first half of `play`)
+  - [x] 4.1 The card sinks away, then the tunnel rush with the `tunnel` sound.
+  - [x] 4.2 Flare 1: flash, rays, sparks and `boom`.
+  - [x] 4.3 (Done together with Task 5, so `play()` never needed a temporary early finish.)
   - **Test:** Press Draw. The view rushes down the tunnel, speeding up, for about 2.4 s, then the opening bursts into a gold flash with rays and sparks and a boom. Then the winner screen appears. Performance shows about 60fps during the rush and the flare. No winner name is in the page before the winner screen.
   - _Requirements: 3.1–3.3, 4.1–4.3, 2.1, 2.3_
-- [ ] 5. Clues, card and name (the rest of `play`, `destroy`)
-  - [ ] 5.1 Clues written in one at a time, with `hit`.
-  - [ ] 5.2 The card rises, turns with `flip`, then the name is written in, fitted and slams in with flare 2, `boom` and `roar`; hold, resolve.
-  - [ ] 5.3 Reduced-motion version (about 5 s).
-  - [ ] 5.4 `destroy()`: kill all timelines and the float, reset the sparks, resolve any pending Promise, disconnect the observer, remove the elements and styles.
+- [x] 5. Clues, card and name (the rest of `play`, `destroy`)
+  - [x] 5.1 Clues written in one at a time, with `hit`.
+  - [x] 5.2 The card rises, turns with `flip`, then the name is written in, fitted and slams in with flare 2, `boom` and `roar`; hold, resolve.
+  - [x] 5.3 Reduced-motion version (about 5 s).
+  - [x] 5.4 `destroy()`: kill all timelines and the float, reset the sparks, resolve any pending Promise, disconnect the observer, remove the elements and styles.
   - **Test:** With 12 names, Draw takes about 10 s. The three clues match the winner's name, and the name on the card matches the winner screen. Before each clue and before the name, searching the page (DevTools Elements, Ctrl+F) finds nothing. A long name wraps onto two lines on the card. With reduced motion on, the reveal is calm and about 5 s.
   - _Requirements: 2.2, 2.4, 5.1–5.3, 6.1–6.5, 7.4_
 - [ ] 6. Integration and polish
