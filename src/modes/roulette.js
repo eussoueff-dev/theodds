@@ -261,15 +261,24 @@ export function ballPlan(random = Math.random) {
   return { radius, wobble, hits };
 }
 
+// The smallest pocket label on smaller stages (laptops and tablets), below
+// Wheel's usual MIN_LABEL_PX. Smaller than this, the names are hidden.
+export const SMALL_LABEL_PX = 11;
+
 // Font size (CSS px) for the names on a wheel of this radius, or null when
 // it would be too small to read (for example on a phone).
 // Names run along the radius in the name band, so the size is limited by the
 // width of a pocket in the middle of the band.
+//   Big wheels (1080p projector): 5.5% of the radius, at least MIN_LABEL_PX.
+//   Smaller wheels (1366x768 laptops, tablets): SMALL_LABEL_PX, as long as
+//   that still leaves room around the text inside the pocket.
 export function pocketLabelSize(radius) {
   const middle = ((ROTOR_OUTER + NAME_INNER) / 2) * radius;
   const pocketWidth = (2 * Math.PI * middle) / POCKETS;
   const size = Math.min(0.62 * pocketWidth, 0.055 * radius);
-  return size >= MIN_LABEL_PX ? Math.floor(size) : null;
+  if (size >= MIN_LABEL_PX) return Math.floor(size);
+  const small = Math.min(0.6 * pocketWidth, Math.max(size, SMALL_LABEL_PX));
+  return small >= SMALL_LABEL_PX ? Math.floor(small) : null;
 }
 
 // ---------- Styles (added on mount, removed on destroy) ----------

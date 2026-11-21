@@ -15,7 +15,10 @@ import {
   relativeTravel,
   valueAt,
   ballPlan,
+  pocketLabelSize,
+  SMALL_LABEL_PX,
 } from './roulette.js';
+import { MIN_LABEL_PX } from './wheel.js';
 
 // A list of n different names.
 const people = (n) => Array.from({ length: n }, (_, i) => `Guest ${i + 1}`);
@@ -264,6 +267,35 @@ describe('capture: the ball always lands in the winner\'s pocket', () => {
 
       expect(pockets[pocketAt(psiAtCapture)]).toBe(winner);
       expect(pocketAt(psiAtCapture)).toBe(winnerPocket);
+    }
+  });
+});
+
+describe('pocketLabelSize', () => {
+  it('keeps the big projector size unchanged', () => {
+    expect(pocketLabelSize(310)).toBe(17); // a wheel about 620px wide
+    expect(pocketLabelSize(260)).toBeGreaterThanOrEqual(MIN_LABEL_PX);
+  });
+
+  it('shows 11px names on laptop and tablet wheels instead of hiding them', () => {
+    expect(pocketLabelSize(192.5)).toBe(SMALL_LABEL_PX); // 1366x768, wheel 385px
+    expect(pocketLabelSize(230)).toBeGreaterThanOrEqual(SMALL_LABEL_PX); // tablet, wheel 460px
+  });
+
+  it('never gets smaller than 11px, and hides names on phone-size wheels', () => {
+    expect(pocketLabelSize(140)).toBeNull();
+    for (let radius = 100; radius <= 400; radius += 5) {
+      const size = pocketLabelSize(radius);
+      if (size !== null) expect(size).toBeGreaterThanOrEqual(SMALL_LABEL_PX);
+    }
+  });
+
+  it('never grows as the wheel shrinks', () => {
+    let previous = Infinity;
+    for (let radius = 400; radius >= 100; radius -= 5) {
+      const size = pocketLabelSize(radius) ?? 0;
+      expect(size).toBeLessThanOrEqual(previous);
+      previous = size;
     }
   });
 });

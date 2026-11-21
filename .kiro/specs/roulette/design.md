@@ -243,3 +243,9 @@ The shade canvas sits inside the rotor, like Wheel's. It dims all pockets to 65%
 - **Sizing fix.** The wheel square is positioned absolutely inside its area, so its own size can never push the area bigger. Without this, a phone-sized screen hit a `ResizeObserver` feedback loop.
 - **Duplicate names kept apart (Task 5).** With a list like `A, A, B, C`, A fills exactly half the wheel. The greedy pass then left A next to A in about half of the wheels. When the greedy pass fails, `buildPockets` now uses an interleave method instead: the names with the most copies fill every other pocket, then the gaps, then the circle is turned by a random amount. This always succeeds when no name fills more than half the wheel. A unit test covers the tight cases.
 - **Labels by screen size.** Names show on the 1080p projector (wheel about 620px). On smaller stages (1366x768 laptops at about 385px, tablets at about 460px, phones) they are below the 14px minimum and hidden. The red and black pockets, the highlight and the winner screen still show the result.
+## Change after the Walkout spec: smaller labels on smaller stages
+Approved by the host: pocket names may go down to 11px (`SMALL_LABEL_PX`) instead of being hidden below 14px.
+- Big wheels are unchanged: `min(0.62 × pocket width, 0.055 × radius)`, about 17px on a 1080p projector.
+- When that is below 14px, the label is 11px, as long as 11px is at most 60% of the pocket width. So names now show on 1366x768 laptops (wheel 385px) and tablets (about 460px), and are still hidden on phones (below a wheel of about 355px).
+- Long names end in "…" sooner at 11px. The winner screen always shows the full name.
+- Wheel's own `MIN_LABEL_PX` (14) does not change.
