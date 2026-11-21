@@ -5,11 +5,11 @@ Work one task at a time. Finish and test each task before starting the next. Eac
   - [x] 1.2 Keep every existing sound and method unchanged. Add `stop(name)` for cutting long sounds short.
   - **Test:** All existing tests pass. Every other mode sounds the same as before. In the console, after clicking the page once, `(await import('/src/core/sound.js')).createSound().play('tunnel')` (and `'boom'`, `'hit'`, `'roar'`) plays each sound. No temporary hook is needed.
   - _Requirements: 3.2, 4.1, 5.1, 6.1, 7.4_
-- [ ] 2. Pure helpers, with unit tests
-  - [ ] 2.1 `nameClues(name)` with the skip rules.
-  - [ ] 2.2 `squadLabel(n)` and `cardSize(width, height)`.
-  - [ ] 2.3 `walkoutPlan(clueCount, reducedMotion)` and `maxFlashesPerSecond(times)`.
-  - [ ] 2.4 `src/modes/walkout.test.js` covering every case in the design's testing strategy.
+- [x] 2. Pure helpers, with unit tests
+  - [x] 2.1 `nameClues(name)` with the skip rules.
+  - [x] 2.2 `squadLabel(n)` and `cardSize(width, height)`.
+  - [x] 2.3 `walkoutPlan(clueCount, reducedMotion)` and `maxFlashesPerSecond(times)`.
+  - [x] 2.4 `src/modes/walkout.test.js` covering every case in the design's testing strategy.
   - **Test:** `npm test` passes the new Walkout tests and all the old ones.
   - _Requirements: 2.2, 4.2, 5.2, 5.3, 6.2, 6.5_
 - [ ] 3. Waiting state (`mount`, `preview`, styles, sizing)
