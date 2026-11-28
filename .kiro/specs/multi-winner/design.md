@@ -50,7 +50,7 @@ arrangeForWinners(names, winners, n, random) // names in wheel order for this dr
 ```
 ## Crate with several strips (decision Q3)
 - **Waiting state:** N rows of mystery tiles, one marker line running through all rows.
-- **Size:** with N ≥ 2 the rows share the stage height. `rowTileHeight(height, rows)` gives each tile's height; tiles become wider than tall (width = 1.7 × height) and the name is 27% of the tile height, so 10 rows on a 1080p projector still have names of about 18px. With N = 1 the CSS sizes from the single Crate are used unchanged.
+- **Size:** with N ≥ 2 the rows share the stage height. `rowTileHeight(height, rows)` gives each tile's height (6% padding, 6% gaps, 24–140px). Tiles are wide and short (width = 2.3 × height) with the name on one line at 38% of the tile height. *(Changed in Task 4: the first version, 1.7 × height with two-line names at 27%, gave 9.5px names for 10 strips on a 1366x768 laptop.)* With N = 1 the CSS sizes from the single Crate are used unchanged.
 - **At Draw:** each strip j gets its own `buildStrip(names, winners[j].name)` and its own random stop offset. All strips start together.
 - **Stops (Q3):** strip j lasts `stripDuration(j)` = 7 s + 0.4 s × j (reduced motion: 2.5 s + 0.15 s × j), so they stop top to bottom. As each strip stops, its winner tile lights up, the rest of that row dims, and the `hit` sound plays.
 - **Ticks:** one tick whenever any strip's tile under the marker changes; the sound helper's rate limit keeps it from buzzing.
@@ -74,3 +74,10 @@ arrangeForWinners(names, winners, n, random) // names in wheel order for this dr
 - `wheel.test.js`: `pointerSegments` (s_0 = 0, distinct, in order, near-even spacing, n = N+1 up to 500); `arrangeForWinners` (every entry exactly once, winner j at `s_j`, duplicates); one rotation puts every winner under its pointer for many n and N.
 - `crate.test.js`: `stripDuration` order and spacing; `rowTileHeight` fits the rows.
 - Browser: control limits and visibility; N = 1 unchanged in both modes; N = 3 and 10 draws match the summary screen; duplicates and removal; reduced motion; resize and fullscreen mid-draw; layouts at 1920x1080, 1366x768, 768 and 360; mode switching leaves nothing behind; `core/picker.js` unchanged.
+## Notes from Tasks 2–4
+- **Wheel:** 3 winners on 12 names stop at 9.6 s and the winner screen opens at 10.4 s, at 60 fps (worst frame 17 ms). The highlight was checked under every pointer, including after the stage was resized mid-spin (6 pointers). 10 pointers fit on a 12-name wheel. With 1 winner the wheel has one pointer at 12 o'clock and spins as before (10.0 s).
+- **Crate:** 5 strips stop at 7.0, 7.4, 7.8, 8.2 and 8.6 s; 10 strips finish at 10.6 s and the screen opens at 11.7 s. The tile under the marker matched the summary screen every time, including after a resize. One 50 ms frame at the start of a 5-strip race (350 tiles are built at once). With 1 winner the tiles are 230 × 189 px at 1920x1080, as before.
+- **Name size with 10 strips:** 1920x1080: 14.6px before the Task 4 change, 23.2px after; 1366x768: 15.2px; 768 wide: 14.4px; 360 wide: 10.3px (phones only). Long names end in "…" on the tile; the summary screen shows them in full.
+- **Control:** kept across Wheel and Crate (3 → 3 after Cards, Roulette and Walkout draws); hidden in the other modes, which still draw 1 winner; lowered to 2 for a 3-name list and back to 3 when the list grows; locked during a draw. It sits left of Draw and wraps above it on narrow screens.
+- **Duplicates and removal:** `A, A, B, C` with 3 winners picked both A entries in some rounds, and removal left exactly the one entry that didn't win. With removal off, the list stayed unchanged.
+- **Mode switching** leaves one mode root, one mode style tag and no running animations.

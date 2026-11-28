@@ -19,10 +19,10 @@ Work one task at a time. Each task ends with a test, then a commit and push to G
   - [x] 3.3 `maxWinners`, `playRound`: race together, stop top to bottom with a light-up and `hit`, resize, reduced motion, destroy.
   - **Test:** N = 1 looks exactly as before. N = 5 shows 5 strips that stop one after another; each marked tile matches the summary screen.
   - _Requirements: 4.1–4.4_
-- [ ] 4. Integration and polish
-  - [ ] 4.1 Switch between all 5 modes several times with draws, N kept and hidden as designed. No leftovers.
-  - [ ] 4.2 Duplicates (`A, A, B, C`, N = 2) and removal on/off.
-  - [ ] 4.3 Fullscreen and resize mid-draw in both modes.
-  - [ ] 4.4 Layout at 1920x1080, 1366x768, 768 and 360 with N = 1, 3 and 10; about 60fps.
-  - [ ] 4.5 `core/picker.js` unchanged; tests and build pass; deploy succeeds.
+- [x] 4. Integration and polish
+  - [x] 4.1 Switch between all 5 modes several times with draws, N kept and hidden as designed. No leftovers.
+  - [x] 4.2 Duplicates (`A, A, B, C`, N = 2) and removal on/off.
+  - [x] 4.3 Fullscreen and resize mid-draw in both modes.
+  - [x] 4.4 Layout at 1920x1080, 1366x768, 768 and 360 with N = 1, 3 and 10; about 60fps.
+  - [x] 4.5 `core/picker.js` unchanged; tests and build pass; deploy succeeds.
   - _Requirements: 6.2–6.5_

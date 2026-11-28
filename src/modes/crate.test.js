@@ -149,21 +149,25 @@ describe('rowTileHeight', () => {
     for (const height of [300, 500, 700, 900]) {
       for (let rows = 2; rows <= 10; rows++) {
         const h = rowTileHeight(height, rows);
-        const used = rows * h * 1.24 + (rows - 1) * h * 0.1;
-        if (h > 28) expect(used).toBeLessThanOrEqual(height * 0.92 + 1);
+        const used = rows * h * 1.12 + (rows - 1) * h * 0.06;
+        if (h > 24) expect(used).toBeLessThanOrEqual(height * 0.92 + 1);
       }
     }
   });
 
-  it('stays between 28px and 140px', () => {
+  it('stays between 24px and 140px', () => {
     expect(rowTileHeight(2000, 2)).toBe(140);
-    expect(rowTileHeight(100, 10)).toBe(28);
+    expect(rowTileHeight(100, 10)).toBe(24);
   });
 
   it('gives 10 strips readable tiles on a 1080p stage', () => {
     // The stage area for the mode is about 800px tall on a 1080p projector.
     const h = rowTileHeight(800, 10);
-    expect(h * 0.27).toBeGreaterThanOrEqual(14); // name size
+    expect(h * 0.38).toBeGreaterThanOrEqual(20); // name size
+  });
+
+  it('keeps 10 strips readable on a 1366x768 laptop', () => {
+    expect(rowTileHeight(480, 10) * 0.38).toBeGreaterThanOrEqual(13);
   });
 
   it('returns 0 for nothing to show', () => {

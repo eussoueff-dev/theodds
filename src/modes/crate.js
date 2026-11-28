@@ -118,13 +118,13 @@ export function stripDuration(j, reducedMotion = false) {
 }
 
 // Tile height (px) when `rows` strips share `height` pixels of stage.
-// Each row is the tile plus 12% padding above and below, with a 10% gap
+// Each row is the tile plus 6% padding above and below, with a 6% gap
 // between rows, all inside 92% of the height. Never taller than 140px (so
-// two or three strips don't get huge) and never below 28px.
+// two or three strips don't get huge) and never below 24px.
 export function rowTileHeight(height, rows) {
   if (rows < 1 || height <= 0) return 0;
-  const fit = (height * 0.92) / (rows * 1.24 + (rows - 1) * 0.1);
-  return Math.floor(Math.max(28, Math.min(140, fit)));
+  const fit = (height * 0.92) / (rows * 1.12 + (rows - 1) * 0.06);
+  return Math.floor(Math.max(24, Math.min(140, fit)));
 }
 
 // ---------- Styles (added on mount, removed on destroy) ----------
@@ -143,20 +143,27 @@ const CSS = `
 /* The strips, one above the other (just one for a single winner). */
 .crate__rows {
   display: grid;
-  gap: calc(var(--tile-h) * 0.1);
+  gap: calc(var(--tile-h) * 0.06);
 }
 
-/* Several strips: tiles wider than tall, sized from the stage height (JS
-   sets --tile-h), so up to 10 strips fit and names stay readable. */
+/* Several strips: wide, short tiles sized from the stage height (JS sets
+   --tile-h), with the name on one line, so up to 10 strips fit and the
+   names stay as big as possible. */
 .crate--multi {
-  --tile-w: calc(var(--tile-h) * 1.7);
+  --tile-w: calc(var(--tile-h) * 2.3);
 }
 .crate--multi .crate__viewport {
-  padding: calc(var(--tile-h) * 0.12) 0;
+  padding: calc(var(--tile-h) * 0.06) 0;
 }
 .crate--multi .crate__tile {
-  padding: 0.3em 0.5em 0.45em;
-  font-size: calc(var(--tile-h) * 0.27);
+  padding: 0 0.4em 0.12em;
+  font-size: calc(var(--tile-h) * 0.38);
+}
+.crate--multi .crate__name {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* The window the strip moves through. Edges fade into the night. */
