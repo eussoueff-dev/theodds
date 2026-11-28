@@ -68,7 +68,15 @@
         <!-- The active mode draws itself in here (see MODES in main.js). -->
         <div id="mode-container" class="stage__mode"></div>
         <div class="stage__actions">
-          <button id="draw-btn" class="draw-btn" type="button" disabled>Draw</button>
+          <div class="stage__row">
+            <!-- How many winners one draw gives. Only shown in modes that can show several. -->
+            <div id="winners-control" class="winners-control" hidden>
+              <button id="winners-less" class="winners-control__step" type="button" aria-label="Fewer winners">−</button>
+              <output id="winners-label" class="winners-control__label" aria-live="polite">1 winner</output>
+              <button id="winners-more" class="winners-control__step" type="button" aria-label="More winners">+</button>
+            </div>
+            <button id="draw-btn" class="draw-btn" type="button" disabled>Draw</button>
+          </div>
           <p id="draw-hint" class="draw-hint">Add at least 2 names</p>
         </div>
       </main>

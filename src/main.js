@@ -18,7 +18,7 @@ import './styles/theme.css';
 import { parseNames, parseCsv, pickWinner, removeAt, createHistory } from './core/picker.js';
 import { getSound } from './core/sound.js';
 import { showWinner, showWinners } from './core/winner.js';
-import { pickRound } from './core/round.js';
+import { pickRound, clampWinners, winnersLabel } from './core/round.js';
 
 // ---------- Modes ----------
 
@@ -28,7 +28,6 @@ const MODES = {
   wheel: { label: 'Wheel', load: () => import('./modes/wheel.js') },
   cards: { label: 'Cards', load: () => import('./modes/cards.js') },
   roulette: { label: 'Roulette', load: () => import('./modes/roulette.js') },
-  multipick: { label: 'Multi-pick', load: () => import('./modes/multipick.js') },
   walkout: { label: 'Walkout', load: () => import('./modes/walkout.js') },
 };
 
@@ -51,6 +50,10 @@ const historyList = document.getElementById('history-list');
 const historyEmpty = document.getElementById('history-empty');
 const fullscreenButton = document.getElementById('fullscreen-btn');
 const exitFullscreenButton = document.getElementById('exit-fullscreen-btn');
+const winnersControl = document.getElementById('winners-control');
+const winnersLess = document.getElementById('winners-less');
+const winnersMore = document.getElementById('winners-more');
+const winnersLabelEl = document.getElementById('winners-label');
 
 // ---------- State ----------
 
@@ -67,6 +70,11 @@ const history = createHistory();
 // The mode module that is currently mounted on the stage.
 let currentMode = null;
 
+// How many winners the host asked for. The number actually used is kept
+// inside the limits by winnersPerDraw(), so a short list lowers it and the
+// host's choice comes back when the list grows again.
+let chosenWinners = 1;
+
 // Biggest CSV we accept. A guest list is a few KB; this stops a wrong file
 // (a video, a huge export) from freezing the page.
 const MAX_CSV_BYTES = 5 * 1024 * 1024;
@@ -78,13 +86,14 @@ function updateNames() {
   names = parseNames(nameBox.value);
   nameCount.value = String(names.length);
   updateDrawButton();
+  updateWinnersControl();
   refreshPreview();
 }
 
 // Let the current mode show the waiting state for the current list.
 // preview() is optional in the mode interface, and is never called during a draw.
 function refreshPreview() {
-  if (!isDrawing && currentMode) currentMode.preview?.([...names]);
+  if (!isDrawing && currentMode) currentMode.preview?.([...names], { winners: winnersPerDraw() });
 }
 
 // The Draw button only works with at least 2 names, and not while a draw is running.
@@ -93,6 +102,38 @@ function updateDrawButton() {
   drawButton.disabled = !enoughNames || isDrawing;
   drawHint.textContent = enoughNames ? '' : 'Add at least 2 names';
 }
+
+// ---------- Number of winners ----------
+
+// Only modes that can show several winners at once have maxWinners().
+function canDrawSeveral() {
+  return typeof currentMode?.maxWinners === 'function' && typeof currentMode?.playRound === 'function';
+}
+
+// How many winners the next draw gives: the host's choice, kept inside the limits.
+function winnersPerDraw() {
+  if (!canDrawSeveral()) return 1;
+  return clampWinners(chosenWinners, names.length, currentMode.maxWinners());
+}
+
+function updateWinnersControl() {
+  winnersControl.hidden = !canDrawSeveral();
+  const n = winnersPerDraw();
+  const limit = canDrawSeveral() ? clampWinners(Infinity, names.length, currentMode.maxWinners()) : 1;
+  winnersLabelEl.textContent = winnersLabel(n);
+  winnersLess.disabled = isDrawing || n <= 1;
+  winnersMore.disabled = isDrawing || n >= limit;
+}
+
+function changeWinners(by) {
+  if (isDrawing || !canDrawSeveral()) return;
+  chosenWinners = clampWinners(winnersPerDraw() + by, names.length, currentMode.maxWinners());
+  updateWinnersControl();
+  refreshPreview();
+}
+
+winnersLess.addEventListener('click', () => changeWinners(-1));
+winnersMore.addEventListener('click', () => changeWinners(1));
 
 nameBox.addEventListener('input', () => {
   hideUploadError();
@@ -177,6 +218,7 @@ function setDrawing(on) {
   csvInput.disabled = on;
   modeSelect.disabled = on;
   updateDrawButton();
+  updateWinnersControl();
   // After a draw, show the waiting state again (with the shorter list if a winner was removed).
   if (!on) refreshPreview();
 }
@@ -199,6 +241,7 @@ async function switchMode(id) {
   if (currentMode) currentMode.destroy();
   mode.mount(modeContainer);
   currentMode = mode;
+  updateWinnersControl();
   refreshPreview();
 }
 
@@ -237,8 +280,10 @@ function renderHistory() {
 async function runDraw() {
   if (isDrawing || !currentMode || names.length < 2) return;
 
-  // Modes with several winners per draw (Multi-pick) run a whole round.
-  if (currentMode.playRound) return runRound();
+  // Several winners at once (Wheel and Crate): one round, one animation.
+  // With 1 winner every mode uses play(), exactly as before.
+  const winnerCount = winnersPerDraw();
+  if (winnerCount > 1) return runRound(winnerCount);
 
   // Take a copy of the list, so this draw works on a fixed set of names.
   const drawNames = [...names];
@@ -273,14 +318,14 @@ async function runDraw() {
   }
 }
 
-// A round: several winners from one press of Draw (Multi-pick mode).
-async function runRound() {
+// A round: several winners from one press of Draw, revealed together.
+async function runRound(winnerCount) {
   const drawNames = [...names];
 
   // FAIRNESS: all winners of the round are decided here, before any
   // animation starts, one after another from the entries not picked yet.
   // The mode below only shows them, in this order.
-  const winners = pickRound(drawNames, currentMode.roundSize());
+  const winners = pickRound(drawNames, winnerCount);
 
   setDrawing(true);
   const reducedMotion = prefersReducedMotion();

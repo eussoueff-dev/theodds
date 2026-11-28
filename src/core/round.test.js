@@ -1,6 +1,6 @@
 // Unit tests for core/round.js. Run with: npm test
 import { describe, it, expect } from 'vitest';
-import { MAX_ROUND, roundLimit, pickRound } from './round.js';
+import { MAX_ROUND, roundLimit, pickRound, clampWinners, winnersLabel } from './round.js';
 
 const people = (n) => Array.from({ length: n }, (_, i) => `Guest ${i + 1}`);
 
@@ -92,5 +92,38 @@ describe('pickRound', () => {
     // Each entry is in 2 of 6 rounds (1/3) and first in 1 of 6.
     for (const count of inRound) expect(Math.abs(count / rounds - 1 / 3)).toBeLessThan(0.01);
     for (const count of first) expect(Math.abs(count / rounds - 1 / 6)).toBeLessThan(0.01);
+  });
+});
+
+describe('clampWinners', () => {
+  it('keeps the host choice between 1 and the limits', () => {
+    expect(clampWinners(3, 20)).toBe(3);
+    expect(clampWinners(0, 20)).toBe(1);
+    expect(clampWinners(-4, 20)).toBe(1);
+    expect(clampWinners(4.7, 20)).toBe(4);
+    expect(clampWinners('x', 20)).toBe(1);
+    expect(clampWinners(12, 20)).toBe(MAX_ROUND);
+  });
+
+  it('leaves at least one entry undrawn', () => {
+    expect(clampWinners(5, 3)).toBe(2);
+    expect(clampWinners(5, 2)).toBe(1);
+  });
+
+  it('shows 1 with fewer than 2 names', () => {
+    expect(clampWinners(5, 1)).toBe(1);
+    expect(clampWinners(5, 0)).toBe(1);
+  });
+
+  it('respects what the mode can show', () => {
+    expect(clampWinners(8, 50, 5)).toBe(5);
+    expect(clampWinners(8, 50, 1)).toBe(1);
+  });
+});
+
+describe('winnersLabel', () => {
+  it('says winner or winners', () => {
+    expect(winnersLabel(1)).toBe('1 winner');
+    expect(winnersLabel(3)).toBe('3 winners');
   });
 });

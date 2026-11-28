@@ -1,3 +1,5 @@
+> **Replaced.** The separate Multi-pick mode was removed. Several winners are now an option in Wheel and Crate, revealed in one animation: see `.kiro/specs/multi-winner/`. This spec is kept as history.
+
 # Requirements: Multi-pick Wheel Mode
 
 ## Introduction

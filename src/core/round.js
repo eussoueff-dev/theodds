@@ -1,4 +1,4 @@
-// Picking several winners in one draw (a "round"), for modes like Multi-pick.
+// Picking several winners in one draw (a "round"), for Wheel and Crate.
 //
 // FAIRNESS: every winner is chosen with pickWinner from core/picker.js,
 // one after another, each time from the entries not picked yet. That is
@@ -42,4 +42,19 @@ export function pickRound(names, n, pick = pickWinner) {
     positions = positions.filter((_, j) => j !== index); // that entry can't win again this round
   }
   return winners;
+}
+
+// Keep the host's chosen number of winners inside the limits:
+// at least 1, at most modeMax (what the mode can show at once), and at most
+// roundLimit(entryCount). Always at least 1, so the control shows a number
+// even with a short list.
+export function clampWinners(n, entryCount, modeMax = MAX_ROUND) {
+  const whole = Math.floor(Number(n)) || 1;
+  const limit = Math.max(1, Math.min(modeMax, roundLimit(entryCount)));
+  return Math.min(Math.max(1, whole), limit);
+}
+
+// "1 winner", "3 winners".
+export function winnersLabel(n) {
+  return n === 1 ? '1 winner' : `${n} winners`;
 }

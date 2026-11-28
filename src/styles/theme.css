@@ -468,6 +468,59 @@ textarea {
   opacity: 0;
 }
 
+/* Draw and the winners control side by side. They wrap on narrow screens. */
+.stage__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4) var(--space-6);
+}
+
+/* The number of winners: (−) 3 winners (+). */
+.winners-control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.winners-control[hidden] {
+  display: none;
+}
+.winners-control__step {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: var(--step-2);
+  line-height: 1;
+  cursor: pointer;
+}
+.winners-control__step:hover:not(:disabled) {
+  background: rgba(255, 197, 49, 0.1);
+}
+.winners-control__step:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.winners-control__label {
+  min-width: 5.6em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--step-2);
+  line-height: 1;
+  text-align: center;
+  color: var(--chalk);
+}
+
 .draw-hint {
   min-height: 1.45em; /* keeps its line when empty, so the Draw button never jumps */
   color: var(--haze);

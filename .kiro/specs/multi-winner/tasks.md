@@ -1,0 +1,28 @@
+# Tasks: Several Winners in Wheel and Crate
+Work one task at a time. Each task ends with a test, then a commit and push to GitHub (`origin/master`), which also deploys to GitHub Pages.
+- [x] 1. Shared winners control, interface change, Multi-pick removed
+  - [x] 1.1 `clampWinners` and `winnersLabel` in `core/round.js`, with tests.
+  - [x] 1.2 The control in `index.html` and `theme.css`, wired in `main.js` (`chosenWinners`, visibility, limits, locking, `preview(names, { winners })`).
+  - [x] 1.3 `runDraw` uses `playRound` when N ≥ 2 and the mode has it; `play` otherwise.
+  - [x] 1.4 Delete `multipick.js` and its tests, remove it from `MODES`, mark its spec as replaced. Update `structure.md`.
+  - **Test:** Multi-pick is gone from the list. The control stays hidden in every mode until Wheel and Crate add `maxWinners` (Tasks 2 and 3). Single draws work as before.
+  - _Requirements: 1.1–1.5, 2.1, 2.4, 5.1, 5.2, 6.1_
+- [ ] 2. Wheel with several pointers
+  - [ ] 2.1 `pointerSegments` and `arrangeForWinners`, with tests (including "one rotation lines up every winner").
+  - [ ] 2.2 Pointer arms in the waiting state; `paintWheelShade` with several segments.
+  - [ ] 2.3 `maxWinners`, `playRound`: reorder cross-fade, one spin, all flappers, highlight all, reduced motion, destroy.
+  - **Test:** N = 1 looks and spins exactly as before. N = 3 shows 3 pointers; after the spin each pointer sits on a winner shown on the summary screen.
+  - _Requirements: 3.1–3.4, 2.3_
+- [ ] 3. Crate with several strips
+  - [ ] 3.1 `stripDuration` and `rowTileHeight`, with tests.
+  - [ ] 3.2 N rows in the waiting state, sizing for N ≥ 2.
+  - [ ] 3.3 `maxWinners`, `playRound`: race together, stop top to bottom with a light-up and `hit`, resize, reduced motion, destroy.
+  - **Test:** N = 1 looks exactly as before. N = 5 shows 5 strips that stop one after another; each marked tile matches the summary screen.
+  - _Requirements: 4.1–4.4_
+- [ ] 4. Integration and polish
+  - [ ] 4.1 Switch between all 5 modes several times with draws, N kept and hidden as designed. No leftovers.
+  - [ ] 4.2 Duplicates (`A, A, B, C`, N = 2) and removal on/off.
+  - [ ] 4.3 Fullscreen and resize mid-draw in both modes.
+  - [ ] 4.4 Layout at 1920x1080, 1366x768, 768 and 360 with N = 1, 3 and 10; about 60fps.
+  - [ ] 4.5 `core/picker.js` unchanged; tests and build pass; deploy succeeds.
+  - _Requirements: 6.2–6.5_
