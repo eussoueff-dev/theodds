@@ -8,12 +8,20 @@
 // WINNER_SLOT holds that name. Math.random() is only used for looks:
 // filler names, rarity colors and where inside the tile the marker lands.
 //
+// SEVERAL WINNERS: with N winners there are N strips, one above the other.
+// They race together and stop one after another from top to bottom, each
+// with its own (already chosen) winner under the marker.
+//
 // Mode interface (see structure.md):
 //   mount(container)
-//   play(names, winner, options) -> Promise, resolves when the reveal ends
+//   preview(names, { winners })    optional: N rows of mystery tiles
+//   play(names, winner, options) -> Promise, one winner
+//   maxWinners()                   optional: the most winners at once
+//   playRound(names, winners, options) -> Promise, all winners in one race
 //   destroy()
 
 import { gsap } from 'gsap';
+import { MAX_ROUND } from '../core/round.js';
 
 // ---------- Settings ----------
 
@@ -22,6 +30,9 @@ export const WINNER_SLOT = 62; // leaves 8 tiles after the winner so the strip n
 
 const SPIN_SECONDS = 7;
 const SPIN_SECONDS_REDUCED = 2.5;
+// With several strips, each one stops this much later than the one above it.
+const STOP_GAP_SECONDS = 0.4;
+const STOP_GAP_SECONDS_REDUCED = 0.15;
 const HOLD_SECONDS = 0.6; // pause on the winner tile before the winner screen
 
 // The marker lands somewhere in the middle 76% of the winner tile,
@@ -98,6 +109,24 @@ export function tileIndexAt(x, geometry) {
   return Math.floor((viewportWidth / 2 - x) / (tileWidth + gap));
 }
 
+// How long strip j (0 = top) races, in seconds. The strips start together
+// and stop one after another, top to bottom.
+export function stripDuration(j, reducedMotion = false) {
+  return reducedMotion
+    ? SPIN_SECONDS_REDUCED + j * STOP_GAP_SECONDS_REDUCED
+    : SPIN_SECONDS + j * STOP_GAP_SECONDS;
+}
+
+// Tile height (px) when `rows` strips share `height` pixels of stage.
+// Each row is the tile plus 12% padding above and below, with a 10% gap
+// between rows, all inside 92% of the height. Never taller than 140px (so
+// two or three strips don't get huge) and never below 28px.
+export function rowTileHeight(height, rows) {
+  if (rows < 1 || height <= 0) return 0;
+  const fit = (height * 0.92) / (rows * 1.24 + (rows - 1) * 0.1);
+  return Math.floor(Math.max(28, Math.min(140, fit)));
+}
+
 // ---------- Styles (added on mount, removed on destroy) ----------
 
 const STYLE_ID = 'crate-mode-styles';
@@ -109,6 +138,25 @@ const CSS = `
   --tile-gap: clamp(6px, 0.6vw, 12px);
   position: relative;
   width: 100%;
+}
+
+/* The strips, one above the other (just one for a single winner). */
+.crate__rows {
+  display: grid;
+  gap: calc(var(--tile-h) * 0.1);
+}
+
+/* Several strips: tiles wider than tall, sized from the stage height (JS
+   sets --tile-h), so up to 10 strips fit and names stay readable. */
+.crate--multi {
+  --tile-w: calc(var(--tile-h) * 1.7);
+}
+.crate--multi .crate__viewport {
+  padding: calc(var(--tile-h) * 0.12) 0;
+}
+.crate--multi .crate__tile {
+  padding: 0.3em 0.5em 0.45em;
+  font-size: calc(var(--tile-h) * 0.27);
 }
 
 /* The window the strip moves through. Edges fade into the night. */
@@ -241,23 +289,26 @@ function removeStyles() {
 // ---------- DOM ----------
 
 let root = null; // the .crate element
-let strip = null; // the moving row of tiles
-let tween = null; // the running GSAP animation
-let finishPlay = null; // resolves the current play() Promise
-let spinning = false; // true while the strip is moving
-let stopOffset = null; // where in the winner tile the marker landed (null before the first draw)
+let rowsBox = null; // holds the strips
+let strips = []; // the moving rows of tiles (one per winner)
+let stopOffsets = []; // where in each winner tile the marker landed (null = not stopped yet)
+let tweens = new Set(); // the running GSAP animations
+let finishPlay = null; // resolves the current play() / playRound() Promise
+let spinning = 0; // how many strips are still moving
+let rowCount = 1; // how many strips are shown
 let resizeObserver = null;
 
-// When the stage changes size (fullscreen, window resize, phone rotation),
-// the tile sizes change too. Move the stopped strip so the marker is still on
-// the same spot of the winner tile. While spinning, the next draw re-measures anyway.
-function keepWinnerUnderMarker() {
-  if (spinning || stopOffset === null || !strip) return;
-  gsap.set(strip, { x: stopX(measure(), stopOffset) });
+// One strip (row) of tiles. Names are set with textContent so they can't inject HTML.
+function makeStrip() {
+  const viewport = document.createElement('div');
+  viewport.className = 'crate__viewport';
+  const strip = document.createElement('div');
+  strip.className = 'crate__strip';
+  viewport.appendChild(strip);
+  return viewport;
 }
 
-// Fill the strip with tiles. Names are set with textContent so they can't inject HTML.
-function renderTiles(tiles, idle = false) {
+function renderTiles(strip, tiles, idle = false) {
   strip.replaceChildren(
     ...tiles.map(({ name, rarity }) => {
       const tile = document.createElement('div');
@@ -271,13 +322,134 @@ function renderTiles(tiles, idle = false) {
   );
 }
 
+const mysteryTiles = () => Array.from({ length: 12 }, () => ({ name: '?' }));
+
+// Show `count` rows of mystery tiles (the waiting state).
+function buildRows(count) {
+  rowCount = count;
+  rowsBox.replaceChildren(...Array.from({ length: count }, makeStrip));
+  strips = [...rowsBox.querySelectorAll('.crate__strip')];
+  strips.forEach((strip) => renderTiles(strip, mysteryTiles(), true));
+  stopOffsets = strips.map(() => null);
+  root.classList.toggle('crate--multi', count > 1);
+  sizeRows();
+}
+
+// With several strips, size the tiles so every row fits on the stage.
+// A single strip keeps the CSS sizes, exactly as before.
+function sizeRows() {
+  if (!root) return;
+  if (rowCount < 2) {
+    root.style.removeProperty('--tile-h');
+    return;
+  }
+  const available = root.parentElement?.clientHeight || window.innerHeight * 0.6;
+  root.style.setProperty('--tile-h', `${rowTileHeight(available, rowCount)}px`);
+}
+
 function measure() {
-  const firstTile = strip.firstElementChild;
+  const strip = strips[0];
   return {
-    tileWidth: firstTile.getBoundingClientRect().width,
+    tileWidth: strip.firstElementChild.getBoundingClientRect().width,
     gap: parseFloat(getComputedStyle(strip).columnGap) || 0,
     viewportWidth: strip.parentElement.clientWidth,
   };
+}
+
+// When the stage changes size (fullscreen, window resize, phone rotation),
+// the tile sizes change too. Move every stopped strip so the marker is still
+// on the same spot of its winner tile. Moving strips re-measure at the end.
+function keepWinnersUnderMarker() {
+  sizeRows();
+  if (!strips.length) return;
+  const geometry = measure();
+  strips.forEach((strip, j) => {
+    if (stopOffsets[j] !== null && !tweens.has(strip)) gsap.set(strip, { x: stopX(geometry, stopOffsets[j]) });
+  });
+}
+
+// ---------- The race ----------
+
+// Race one strip per winner. Strip j stops after stripDuration(j), with
+// winners[j] under the marker. `single` keeps the one-winner draw exactly as
+// it always was (no extra sound when it lands).
+function race(winnerNames, names, { sound, reducedMotion, single }) {
+  if (rowCount !== winnerNames.length) buildRows(winnerNames.length);
+  strips.forEach((strip, j) => {
+    renderTiles(strip, buildStrip(names, winnerNames[j]));
+    gsap.set(strip, { x: 0 });
+  });
+
+  const geometry = measure();
+  const lastTiles = strips.map(() => tileIndexAt(0, geometry));
+  stopOffsets = strips.map(() => null);
+  spinning = strips.length;
+
+  strips.forEach((strip, j) => {
+    const offset = randomOffset();
+    const tween = gsap.to(strip, {
+      x: stopX(geometry, offset),
+      duration: stripDuration(j, reducedMotion),
+      ease: 'power4.out', // fast start, long smooth slowdown
+
+      // One tick each time a new tile reaches the marker (on any strip;
+      // the sound helper keeps the ticks from blurring into a buzz).
+      onUpdate: () => {
+        const tile = tileIndexAt(gsap.getProperty(strip, 'x'), geometry);
+        if (tile !== lastTiles[j]) {
+          lastTiles[j] = tile;
+          if (sound) sound.play('tick');
+        }
+      },
+
+      onComplete: () => {
+        tweens.delete(tween);
+        tweens.delete(strip);
+        stopOffsets[j] = offset;
+        spinning -= 1;
+        keepWinnersUnderMarker(); // in case the stage was resized during the race
+        if (!single && sound) sound.play('hit');
+        lightUp(strip, reducedMotion, spinning === 0);
+      },
+    });
+    tweens.add(tween);
+    tweens.add(strip); // marks the strip as moving, for keepWinnersUnderMarker
+  });
+}
+
+// A strip has stopped: dim its other tiles and light up its winner. After the
+// last strip, hold for a moment, then finish.
+function lightUp(strip, reducedMotion, isLast) {
+  const tiles = [...strip.children];
+  const winnerTile = tiles[WINNER_SLOT];
+  const glow = document.createElement('div');
+  glow.className = 'crate__tile-glow';
+  winnerTile.appendChild(glow);
+
+  const others = tiles.filter((tile) => tile !== winnerTile);
+  const fade = reducedMotion ? 0.15 : 0.35;
+
+  const timeline = gsap.timeline({
+    onComplete: () => {
+      tweens.delete(timeline);
+      if (isLast) endPlay();
+    },
+  });
+  timeline.to(others, { opacity: 0.3, duration: fade }, 0).to(glow, { opacity: 1, duration: fade }, 0);
+  if (isLast) timeline.to({}, { duration: HOLD_SECONDS }); // a short pause so the moment lands
+  tweens.add(timeline);
+}
+
+function endPlay() {
+  const resolve = finishPlay;
+  finishPlay = null;
+  if (resolve) resolve();
+}
+
+function stopAll() {
+  for (const item of tweens) if (typeof item.kill === 'function') item.kill();
+  tweens = new Set();
+  spinning = 0;
 }
 
 // ---------- Mode interface ----------
@@ -288,95 +460,70 @@ export function mount(container) {
   root = document.createElement('div');
   root.className = 'crate';
   root.innerHTML = `
-    <div class="crate__viewport">
-      <div class="crate__strip"></div>
-    </div>
+    <div class="crate__rows"></div>
     <div class="crate__marker" aria-hidden="true"></div>
   `;
-  strip = root.querySelector('.crate__strip');
-
-  // Mystery tiles until the first draw.
-  renderTiles(Array.from({ length: 12 }, () => ({ name: '?' })), true);
-  stopOffset = null;
-
+  rowsBox = root.querySelector('.crate__rows');
   container.replaceChildren(root);
 
-  resizeObserver = new ResizeObserver(keepWinnerUnderMarker);
+  // Mystery tiles until the first draw.
+  buildRows(1);
+
+  resizeObserver = new ResizeObserver(keepWinnersUnderMarker);
   resizeObserver.observe(root);
+  resizeObserver.observe(container);
+}
+
+// Show one row per winner of the next draw. Rows are only rebuilt when the
+// number changes, so after a single draw the stopped strip stays, as before.
+export function preview(names, { winners = 1 } = {}) {
+  if (!root || spinning > 0) return;
+  const count = Math.max(1, Math.min(winners, MAX_ROUND));
+  if (count !== rowCount) buildRows(count);
 }
 
 export function play(names, winner, { sound, reducedMotion = false } = {}) {
   return new Promise((resolve) => {
+    stopAll();
     finishPlay = resolve;
-
-    // Build a fresh strip with the decided winner in WINNER_SLOT, and start at the left.
-    renderTiles(buildStrip(names, winner));
-    gsap.set(strip, { x: 0 });
-
-    const geometry = measure();
-    stopOffset = randomOffset();
-    const finalX = stopX(geometry, stopOffset);
-    let lastTile = tileIndexAt(0, geometry);
-
-    spinning = true;
-    tween = gsap.to(strip, {
-      x: finalX,
-      duration: reducedMotion ? SPIN_SECONDS_REDUCED : SPIN_SECONDS,
-      ease: 'power4.out', // fast start, long smooth slowdown
-
-      // One tick each time a new tile reaches the marker.
-      onUpdate: () => {
-        const tile = tileIndexAt(gsap.getProperty(strip, 'x'), geometry);
-        if (tile !== lastTile) {
-          lastTile = tile;
-          if (sound) sound.play('tick');
-        }
-      },
-
-      onComplete: () => {
-        spinning = false;
-        keepWinnerUnderMarker(); // in case the stage was resized during the spin
-        highlightWinner(reducedMotion);
-      },
-    });
+    race([winner], names, { sound, reducedMotion, single: true });
   });
 }
 
-// After the stop: dim the other tiles, light up the winner, hold, then finish.
-function highlightWinner(reducedMotion) {
-  const tiles = [...strip.children];
-  const winnerTile = tiles[WINNER_SLOT];
-  const glow = document.createElement('div');
-  glow.className = 'crate__tile-glow';
-  winnerTile.appendChild(glow);
-
-  const others = tiles.filter((tile) => tile !== winnerTile);
-  const fade = reducedMotion ? 0.15 : 0.35;
-
-  tween = gsap
-    .timeline({ onComplete: endPlay })
-    .to(others, { opacity: 0.3, duration: fade }, 0)
-    .to(glow, { opacity: 1, duration: fade }, 0)
-    .to({}, { duration: HOLD_SECONDS }); // a short pause so the moment lands
+// The most strips one draw can race.
+export function maxWinners() {
+  return MAX_ROUND;
 }
 
-function endPlay() {
-  tween = null;
-  const resolve = finishPlay;
-  finishPlay = null;
-  if (resolve) resolve();
+// Several winners in one race: one strip per winner, stopping top to bottom.
+export function playRound(names, winners, { sound, reducedMotion = false } = {}) {
+  return new Promise((resolve, reject) => {
+    const missing = winners.find(({ name, index }) => names[index] !== name);
+    if (missing) {
+      reject(new Error(`The winner "${missing.name}" is not in the list.`));
+      return;
+    }
+    stopAll();
+    finishPlay = resolve;
+    race(
+      winners.map((w) => w.name),
+      names,
+      { sound, reducedMotion, single: false }
+    );
+  });
 }
 
 export function destroy() {
-  if (tween) tween.kill();
-  spinning = false;
-  stopOffset = null;
+  stopAll();
+  stopOffsets = [];
   resizeObserver?.disconnect();
   resizeObserver = null;
   // Never leave main.js waiting on a play() that can no longer finish.
   endPlay();
   root?.remove();
   root = null;
-  strip = null;
+  rowsBox = null;
+  strips = [];
+  rowCount = 1;
   removeStyles();
 }

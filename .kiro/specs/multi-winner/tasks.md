@@ -13,10 +13,10 @@ Work one task at a time. Each task ends with a test, then a commit and push to G
   - [x] 2.3 `maxWinners`, `playRound`: reorder cross-fade, one spin, all flappers, highlight all, reduced motion, destroy.
   - **Test:** N = 1 looks and spins exactly as before. N = 3 shows 3 pointers; after the spin each pointer sits on a winner shown on the summary screen.
   - _Requirements: 3.1–3.4, 2.3_
-- [ ] 3. Crate with several strips
-  - [ ] 3.1 `stripDuration` and `rowTileHeight`, with tests.
-  - [ ] 3.2 N rows in the waiting state, sizing for N ≥ 2.
-  - [ ] 3.3 `maxWinners`, `playRound`: race together, stop top to bottom with a light-up and `hit`, resize, reduced motion, destroy.
+- [x] 3. Crate with several strips
+  - [x] 3.1 `stripDuration` and `rowTileHeight`, with tests.
+  - [x] 3.2 N rows in the waiting state, sizing for N ≥ 2.
+  - [x] 3.3 `maxWinners`, `playRound`: race together, stop top to bottom with a light-up and `hit`, resize, reduced motion, destroy.
   - **Test:** N = 1 looks exactly as before. N = 5 shows 5 strips that stop one after another; each marked tile matches the summary screen.
   - _Requirements: 4.1–4.4_
 - [ ] 4. Integration and polish

@@ -8,8 +8,7 @@ import {
   randomOffset,
   stopX,
   tileIndexAt,
-  randomRarity,
-} from './crate.js';
+  randomRarity, stripDuration, rowTileHeight } from './crate.js';
 
 // Typical sizes: desktop projector and a small phone.
 const GEOMETRIES = [
@@ -127,5 +126,48 @@ describe('randomRarity', () => {
     expect(randomRarity(() => 0.5)).toBe('purple');
     expect(randomRarity(() => 0.95)).toBe('red');
     expect(randomRarity(() => 0.99)).toBe('gold');
+  });
+});
+
+describe('stripDuration', () => {
+  it('keeps the single strip at 7 s (2.5 s with reduced motion)', () => {
+    expect(stripDuration(0)).toBe(7);
+    expect(stripDuration(0, true)).toBe(2.5);
+  });
+
+  it('stops the strips top to bottom, 0.4 s apart', () => {
+    for (let j = 1; j < 10; j++) {
+      expect(stripDuration(j) - stripDuration(j - 1)).toBeCloseTo(0.4, 9);
+      expect(stripDuration(j, true) - stripDuration(j - 1, true)).toBeCloseTo(0.15, 9);
+    }
+    expect(stripDuration(9)).toBeCloseTo(10.6, 9);
+  });
+});
+
+describe('rowTileHeight', () => {
+  it('fits every row, with padding and gaps, inside 92% of the height', () => {
+    for (const height of [300, 500, 700, 900]) {
+      for (let rows = 2; rows <= 10; rows++) {
+        const h = rowTileHeight(height, rows);
+        const used = rows * h * 1.24 + (rows - 1) * h * 0.1;
+        if (h > 28) expect(used).toBeLessThanOrEqual(height * 0.92 + 1);
+      }
+    }
+  });
+
+  it('stays between 28px and 140px', () => {
+    expect(rowTileHeight(2000, 2)).toBe(140);
+    expect(rowTileHeight(100, 10)).toBe(28);
+  });
+
+  it('gives 10 strips readable tiles on a 1080p stage', () => {
+    // The stage area for the mode is about 800px tall on a 1080p projector.
+    const h = rowTileHeight(800, 10);
+    expect(h * 0.27).toBeGreaterThanOrEqual(14); // name size
+  });
+
+  it('returns 0 for nothing to show', () => {
+    expect(rowTileHeight(0, 3)).toBe(0);
+    expect(rowTileHeight(500, 0)).toBe(0);
   });
 });
