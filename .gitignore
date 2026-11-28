@@ -3,3 +3,6 @@ dist/
 .DS_Store
 *.log
 .playwright-mcp/
+
+# Impeccable design skill: installed locally, not part of the project
+.kiro/skills/impeccable/
