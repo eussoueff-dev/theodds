@@ -7,10 +7,10 @@ Work one task at a time. Each task ends with a test, then a commit and push to G
   - [x] 1.4 Delete `multipick.js` and its tests, remove it from `MODES`, mark its spec as replaced. Update `structure.md`.
   - **Test:** Multi-pick is gone from the list. The control stays hidden in every mode until Wheel and Crate add `maxWinners` (Tasks 2 and 3). Single draws work as before.
   - _Requirements: 1.1–1.5, 2.1, 2.4, 5.1, 5.2, 6.1_
-- [ ] 2. Wheel with several pointers
-  - [ ] 2.1 `pointerSegments` and `arrangeForWinners`, with tests (including "one rotation lines up every winner").
-  - [ ] 2.2 Pointer arms in the waiting state; `paintWheelShade` with several segments.
-  - [ ] 2.3 `maxWinners`, `playRound`: reorder cross-fade, one spin, all flappers, highlight all, reduced motion, destroy.
+- [x] 2. Wheel with several pointers
+  - [x] 2.1 `pointerSegments` and `arrangeForWinners`, with tests (including "one rotation lines up every winner").
+  - [x] 2.2 Pointer arms in the waiting state; `paintWheelShade` with several segments.
+  - [x] 2.3 `maxWinners`, `playRound`: reorder cross-fade, one spin, all flappers, highlight all, reduced motion, destroy.
   - **Test:** N = 1 looks and spins exactly as before. N = 3 shows 3 pointers; after the spin each pointer sits on a winner shown on the summary screen.
   - _Requirements: 3.1–3.4, 2.3_
 - [ ] 3. Crate with several strips

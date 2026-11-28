@@ -9,16 +9,24 @@
 // that segment under the pointer. Math.random() is only used for looks:
 // which copy of a duplicate name to stop on, and where inside the segment.
 //
+// SEVERAL WINNERS: with N winners the wheel has N pointers around the rim
+// and spins once. When Draw is pressed, the whole wheel is reordered at once
+// so that the (already chosen) winners sit under the pointers; then one
+// rotation lines all of them up together. See pointerSegments().
+//
 // Mode interface (see structure.md):
 //   mount(container)
-//   preview(names)                 optional: show the waiting wheel for this list
-//   play(names, winner, options) -> Promise, resolves when the reveal ends
+//   preview(names, { winners })    optional: show the waiting wheel (with N pointers)
+//   play(names, winner, options) -> Promise, one winner
+//   maxWinners()                   optional: the most winners at once
+//   playRound(names, winners, options) -> Promise, all winners in one spin
 //   destroy()
 //
 // Angles: degrees, clockwise, measured from 12 o'clock (where the pointer is).
 // This matches CSS rotate(), so the wheel's rotation can be used directly.
 
 import { gsap } from 'gsap';
+import { MAX_ROUND } from '../core/round.js';
 
 // ---------- Settings ----------
 
@@ -155,6 +163,51 @@ export function fitLabel(text, maxWidth, measure) {
   return low > 0 ? text.slice(0, low).trimEnd() + '…' : '';
 }
 
+// Where the pointers go when a draw has `count` winners on an n-segment wheel.
+// Pointer j sits at the start of segment s_j = round(j * n / count), so the
+// pointers are as evenly spaced as the segments allow, and pointer 0 stays
+// at 12 o'clock. Because every pointer is a whole number of segments from
+// pointer 0, they all cross pegs at the same moment, and a wheel position
+// that puts pointer 0 inside a segment puts every pointer inside one too.
+// The positions depend only on n and count, never on who wins.
+export function pointerSegments(n, count) {
+  const slots = [];
+  for (let j = 0; j < count; j++) slots.push(Math.round((j * n) / count) % n);
+  return slots;
+}
+
+// The wheel order for a draw with several winners: winner j goes in segment
+// pointerSegments(n, N)[j], and every other entry is shuffled into the
+// segments left (looks only; the winners are already chosen).
+// winners: [{ name, index }], index = position in names. Entries are tracked
+// by position, so a name listed twice stays two segments.
+export function arrangeForWinners(names, winners, random = Math.random) {
+  const n = names.length;
+  const slots = pointerSegments(n, winners.length);
+  const order = new Array(n);
+  const used = new Set();
+
+  winners.forEach(({ name, index }, j) => {
+    if (names[index] !== name || used.has(index)) {
+      throw new Error(`The winner "${name}" is not on the wheel.`);
+    }
+    used.add(index);
+    order[slots[j]] = name;
+  });
+
+  // Everyone else, in a random order (Fisher-Yates).
+  const rest = names.map((_, i) => i).filter((i) => !used.has(i));
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  let next = 0;
+  for (let s = 0; s < n; s++) {
+    if (order[s] === undefined) order[s] = names[rest[next++]];
+  }
+  return order;
+}
+
 // ---------- Styles (added on mount, removed on destroy) ----------
 
 const STYLE_ID = 'wheel-mode-styles';
@@ -184,6 +237,7 @@ const CSS = `
 }
 
 .wheel__face,
+.wheel__next,
 .wheel__shade {
   position: absolute;
   inset: 0;
@@ -191,8 +245,18 @@ const CSS = `
   height: 100%;
 }
 
+.wheel__next,
 .wheel__shade {
   opacity: 0;
+}
+
+/* One arm per pointer: fills the wheel and is turned (once, never animated)
+   so its pointer sits at the right place on the rim. */
+.wheel__arm {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
 }
 
 /* The fixed pointer at 12 o'clock. The glow is on this wrapper,
@@ -252,16 +316,20 @@ let container = null; // the stage box the wheel lives in
 let root = null; // the .wheel element
 let disc = null; // the spinning part
 let faceCanvas = null; // segments, labels, rim, pegs, hub
-let shadeCanvas = null; // dark mask used to highlight the winner
-let flapper = null; // the pointer's moving flapper
+let nextCanvas = null; // the reordered wheel, faded in at the start of a several-winner draw
+let shadeCanvas = null; // dark mask used to highlight the winner(s)
+let armsBox = null; // holds one arm per pointer
+let flappers = []; // the pointers' moving flappers
+let pointerCount = 1; // how many pointers are on the rim
 let resizeObserver = null;
 
 let wheelNames = []; // the names on the wheel right now (empty = placeholder)
 let wheelSize = 0; // the wheel's width and height in CSS pixels
 
 let rotation = 0; // where the wheel is turned to, in degrees (kept between spins)
-let highlighted = null; // index of the highlighted winner segment, or null
+let highlighted = null; // the highlighted winner segment(s), or null
 let spinTween = null; // the running spin
+let swapTween = null; // the cross-fade to the reordered wheel
 let flapperTween = null; // the flapper's spring-back
 let highlightTimeline = null; // the winner highlight and hold
 let finishPlay = null; // resolves the current play() Promise
@@ -304,7 +372,7 @@ function drawFace() {
 
 // Paint a wheel face for this list onto a canvas of `size` CSS pixels:
 // segments, dividers, labels, rim, pegs and hub (or the "?" placeholder
-// for fewer than 2 names). Shared with Multi-pick, so both wheels look the same.
+// for fewer than 2 names).
 export function paintWheelFace(canvas, size, wheelNames) {
   const ctx = prepareCanvas(canvas, size);
   const center = size / 2;
@@ -424,8 +492,8 @@ export function paintWheelFace(canvas, size, wheelNames) {
   }
 }
 
-// Draw the highlight for segment k: the rest of the wheel dimmed,
-// the winner's wedge left bright with a gold outline.
+// Draw the highlight for segment k (or a list of segments): the rest of the
+// wheel dimmed, the winners' wedges left bright with a gold outline.
 // It sits inside the spinning disc, so it lines up with the face.
 function drawShade(k) {
   if (!shadeCanvas || wheelSize <= 0) return;
@@ -433,22 +501,24 @@ function drawShade(k) {
   paintWheelShade(shadeCanvas, wheelSize, wheelNames.length, k);
 }
 
-// Paint the winner highlight for segment k of an n-segment wheel onto a
-// canvas of `size` CSS pixels. Shared with Multi-pick.
+// Paint the winner highlight for segment k (a number, or a list of segment
+// numbers) of an n-segment wheel onto a canvas of `size` CSS pixels.
 export function paintWheelShade(canvas, size, n, k) {
   const ctx = prepareCanvas(canvas, size);
   const center = size / 2;
   const radius = size / 2;
   const faceRadius = radius - Math.max(6, radius * 0.06);
   const segment = segmentAngle(n);
-  const from = toCanvas(k * segment);
-  const to = toCanvas((k + 1) * segment);
+  const segments = Array.isArray(k) ? k : [k];
 
+  // All the winners' wedges as one path.
   const wedge = () => {
     ctx.beginPath();
-    ctx.moveTo(center, center);
-    ctx.arc(center, center, faceRadius, from, to);
-    ctx.closePath();
+    for (const s of segments) {
+      ctx.moveTo(center, center);
+      ctx.arc(center, center, faceRadius, toCanvas(s * segment), toCanvas((s + 1) * segment));
+      ctx.closePath();
+    }
   };
 
   // Dim the whole face...
@@ -458,13 +528,13 @@ export function paintWheelShade(canvas, size, n, k) {
   ctx.arc(center, center, faceRadius, 0, Math.PI * 2);
   ctx.fill();
 
-  // ...then cut the winner's wedge back out of the dimming.
+  // ...then cut the winners' wedges back out of the dimming.
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'destination-out';
   wedge();
   ctx.fill();
 
-  // Gold outline around the winner's wedge.
+  // Gold outline around each winner's wedge.
   ctx.globalCompositeOperation = 'source-over';
   wedge();
   ctx.strokeStyle = cssToken('--gold');
@@ -507,8 +577,10 @@ function kickFlapper(reducedMotion) {
   if (now - lastKickAt < MIN_KICK_GAP_MS) return;
   lastKickAt = now;
 
+  // Every pointer is a whole number of segments from the first, so they all
+  // meet a peg at the same moment and kick together.
   flapperTween = gsap.fromTo(
-    flapper,
+    flappers,
     { rotation: reducedMotion ? -6 : -22 },
     {
       rotation: 0,
@@ -517,6 +589,66 @@ function kickFlapper(reducedMotion) {
       overwrite: true,
     }
   );
+}
+
+// Put `count` pointers on the rim, as evenly spaced as the segments allow.
+function buildPointers(count) {
+  if (!armsBox) return;
+  const n = wheelNames.length >= 2 ? wheelNames.length : PLACEHOLDER_SEGMENTS;
+  pointerCount = Math.max(1, Math.min(count, n - 1, MAX_ROUND));
+  const angles = pointerSegments(n, pointerCount).map((s) => s * segmentAngle(n));
+  flapperTween?.kill();
+  armsBox.replaceChildren(
+    ...angles.map((angle) => {
+      const arm = document.createElement('div');
+      arm.className = 'wheel__arm';
+      if (angle) arm.style.transform = `rotate(${angle}deg)`;
+      arm.innerHTML = '<div class="wheel__pointer"><div class="wheel__flapper"></div></div>';
+      return arm;
+    })
+  );
+  flappers = [...armsBox.querySelectorAll('.wheel__flapper')];
+}
+
+// Spin so that pointer 0 ends inside segment k, then highlight `highlight`
+// (segment k, or every winner's segment with several pointers).
+function spinTo(k, highlight, { sound, reducedMotion }) {
+  const n = wheelNames.length;
+
+  // Where to stop: inside segment k, 5–6 turns on from where the wheel is now.
+  const start = rotation;
+  const turns = reducedMotion ? REDUCED_TURNS : MIN_TURNS;
+  const final = stopRotation(start, k, n, randomOffset(), turns);
+
+  // The slow-down curve, tuned so the last 2 seconds are a crawl.
+  const ease = reducedMotion ? 'power2.out' : crawlEase(crawlPower(final - start, crawlDistance(n)));
+
+  let lastSegment = segmentIndexAt(start, n);
+  gsap.set(disc, { rotation: start });
+
+  spinTween = gsap.to(disc, {
+    rotation: final,
+    duration: reducedMotion ? REDUCED_SECONDS : SPIN_SECONDS,
+    ease,
+
+    // Each time a new segment reaches the pointer, a peg has just passed it.
+    onUpdate: () => {
+      rotation = gsap.getProperty(disc, 'rotation');
+      const current = segmentIndexAt(rotation, n);
+      if (current !== lastSegment) {
+        lastSegment = current;
+        if (sound) sound.play('tick'); // core/sound.js limits how fast ticks repeat
+        kickFlapper(reducedMotion); // the flapper moves even with sound off
+      }
+    },
+
+    onComplete: () => {
+      // Keep the number small for the next spin. Same angle, so nothing moves.
+      rotation = normalizeAngle(final);
+      gsap.set(disc, { rotation });
+      highlightWinner(highlight, reducedMotion);
+    },
+  });
 }
 
 // After the stop: fade in the highlight, hold for a moment, then finish.
@@ -548,17 +680,20 @@ export function mount(target) {
     <div class="wheel__glow" aria-hidden="true"></div>
     <div class="wheel__disc">
       <canvas class="wheel__face" aria-hidden="true"></canvas>
+      <canvas class="wheel__next" aria-hidden="true"></canvas>
       <canvas class="wheel__shade" aria-hidden="true"></canvas>
     </div>
-    <div class="wheel__pointer" aria-hidden="true"><div class="wheel__flapper"></div></div>
+    <div class="wheel__arms" aria-hidden="true"></div>
   `;
   disc = root.querySelector('.wheel__disc');
   faceCanvas = root.querySelector('.wheel__face');
+  nextCanvas = root.querySelector('.wheel__next');
   shadeCanvas = root.querySelector('.wheel__shade');
-  flapper = root.querySelector('.wheel__flapper');
+  armsBox = root.querySelector('.wheel__arms');
 
   wheelNames = [];
   wheelSize = 0;
+  buildPointers(1);
   container.replaceChildren(root);
 
   resizeObserver = new ResizeObserver(resize);
@@ -569,8 +704,12 @@ export function mount(target) {
   document.fonts.load(`700 20px ${cssToken('--font-display')}`).then(() => drawFace());
 }
 
-// Show the waiting wheel for this list. Never picks or stores a winner.
-export function preview(names) {
+// Show the waiting wheel for this list, with one pointer per winner of the
+// next draw. Never picks or stores a winner.
+export function preview(names, { winners = 1 } = {}) {
+  swapTween?.kill();
+  swapTween = null;
+  if (nextCanvas) nextCanvas.style.opacity = '0';
   wheelNames = names.length >= 2 ? [...names] : [];
   clearShade();
   // The placeholder never spins, so turn it upright (its "?" would be tilted).
@@ -578,6 +717,7 @@ export function preview(names) {
     rotation = 0;
     gsap.set(disc, { rotation: 0 });
   }
+  buildPointers(winners);
   drawFace();
 }
 
@@ -586,52 +726,49 @@ export function play(names, winner, { sound, reducedMotion = false } = {}) {
   return new Promise((resolve) => {
     finishPlay = resolve;
 
-    // Show exactly this list, and clear any old highlight.
+    // Show exactly this list with one pointer, and clear any old highlight.
     preview(names);
-    const n = wheelNames.length;
 
     // Which segment to stop on. Throws if the winner isn't on the wheel,
     // which rejects this Promise; main.js catches and logs it.
     const k = pickSegment(wheelNames, winner);
-
-    // Where to stop: inside segment k, 5–6 turns on from where the wheel is now.
-    const start = rotation;
-    const turns = reducedMotion ? REDUCED_TURNS : MIN_TURNS;
-    const final = stopRotation(start, k, n, randomOffset(), turns);
-
-    // The slow-down curve, tuned so the last 2 seconds are a crawl.
-    const ease = reducedMotion ? 'power2.out' : crawlEase(crawlPower(final - start, crawlDistance(n)));
-
-    let lastSegment = segmentIndexAt(start, n);
-    gsap.set(disc, { rotation: start });
-
-    spinTween = gsap.to(disc, {
-      rotation: final,
-      duration: reducedMotion ? REDUCED_SECONDS : SPIN_SECONDS,
-      ease,
-
-      // Each time a new segment reaches the pointer, a peg has just passed it.
-      onUpdate: () => {
-        rotation = gsap.getProperty(disc, 'rotation');
-        const current = segmentIndexAt(rotation, n);
-        if (current !== lastSegment) {
-          lastSegment = current;
-          if (sound) sound.play('tick'); // core/sound.js limits how fast ticks repeat
-          kickFlapper(reducedMotion); // the flapper moves even with sound off
-        }
-      },
-
-      onComplete: () => {
-        // Keep the number small for the next spin. Same angle, so nothing moves.
-        rotation = normalizeAngle(final);
-        gsap.set(disc, { rotation });
-        highlightWinner(k, reducedMotion);
-      },
-    });
+    spinTo(k, k, { sound, reducedMotion });
   });
 }
 
+// The most winners one spin can show.
+export function maxWinners() {
+  return MAX_ROUND;
+}
+
+// Several winners in one spin: reorder the whole wheel at once so winner j
+// sits under pointer j, then spin once and highlight them all.
+export function playRound(names, winners, { sound, reducedMotion = false } = {}) {
+  return new Promise((resolve) => {
+    finishPlay = resolve;
+    preview(names, { winners: winners.length });
+
+    // Throws if a winner isn't in the list, which rejects this Promise.
+    const order = arrangeForWinners(wheelNames, winners);
+    const slots = pointerSegments(order.length, winners.length);
+
+    // Show the new order: paint it on the second canvas and fade it in over
+    // the old face, all at once. Then it becomes the face.
+    paintWheelFace(nextCanvas, wheelSize, order);
+    const useNewFace = () => {
+      wheelNames = order;
+      drawFace();
+      nextCanvas.style.opacity = '0';
+      swapTween = null;
+      spinTo(0, slots, { sound, reducedMotion });
+    };
+    if (reducedMotion) useNewFace();
+    else swapTween = gsap.fromTo(nextCanvas, { opacity: 0 }, { opacity: 1, duration: 0.35, onComplete: useNewFace });
+  });
+}
 export function destroy() {
+  swapTween?.kill();
+  swapTween = null;
   spinTween?.kill();
   flapperTween?.kill();
   highlightTimeline?.kill();
@@ -649,8 +786,11 @@ export function destroy() {
   root = null;
   disc = null;
   faceCanvas = null;
+  nextCanvas = null;
   shadeCanvas = null;
-  flapper = null;
+  armsBox = null;
+  flappers = [];
+  pointerCount = 1;
   container = null;
   wheelNames = [];
   wheelSize = 0;

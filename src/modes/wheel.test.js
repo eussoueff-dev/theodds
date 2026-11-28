@@ -18,6 +18,8 @@ import {
   segmentColor,
   labelFontSize,
   fitLabel,
+  pointerSegments,
+  arrangeForWinners,
 } from './wheel.js';
 
 const SIZES = [2, 3, 7, 12, 40, 100, 500, 1000];
@@ -238,5 +240,107 @@ describe('fitLabel', () => {
 
   it('returns an empty label when not even one letter fits', () => {
     expect(fitLabel('Alex', 15, measure)).toBe('');
+  });
+});
+
+// A seeded random function, so the tests are repeatable.
+function seeded(seed) {
+  let s = seed;
+  return () => {
+    s = (s * 1103515245 + 12345) % 2147483648;
+    return s / 2147483648;
+  };
+}
+
+describe('pointerSegments', () => {
+  it('starts at 12 o\'clock and gives one segment per pointer', () => {
+    expect(pointerSegments(12, 1)).toEqual([0]);
+    expect(pointerSegments(12, 3)).toEqual([0, 4, 8]);
+    expect(pointerSegments(10, 4)).toEqual([0, 3, 5, 8]);
+  });
+
+  it('is in order, all different and close to evenly spaced, for many sizes', () => {
+    for (let count = 1; count <= 10; count++) {
+      for (let n = count + 1; n <= 500; n += n < 40 ? 1 : 37) {
+        const slots = pointerSegments(n, count);
+        expect(slots).toHaveLength(count);
+        expect(slots[0]).toBe(0);
+        for (let j = 1; j < count; j++) {
+          expect(slots[j]).toBeGreaterThan(slots[j - 1]);
+          // Never more than half a segment from perfectly even.
+          expect(Math.abs(slots[j] - (j * n) / count)).toBeLessThanOrEqual(0.5);
+        }
+        expect(slots[count - 1]).toBeLessThan(n);
+      }
+    }
+  });
+});
+
+describe('arrangeForWinners', () => {
+  const names = ['Ana', 'Bob', 'Cleo', 'Dan', 'Eve', 'Finn', 'Gus', 'Hana', 'Ivo', 'Jo'];
+
+  it('puts winner j under pointer j and keeps every entry exactly once', () => {
+    const winners = [
+      { name: 'Eve', index: 4 },
+      { name: 'Ana', index: 0 },
+      { name: 'Jo', index: 9 },
+    ];
+    const order = arrangeForWinners(names, winners, seeded(7));
+    const slots = pointerSegments(names.length, 3);
+    winners.forEach((w, j) => expect(order[slots[j]]).toBe(w.name));
+    expect([...order].sort()).toEqual([...names].sort());
+  });
+
+  it('keeps duplicate names as separate entries', () => {
+    const list = ['A', 'A', 'B', 'C'];
+    const order = arrangeForWinners(list, [{ name: 'A', index: 0 }, { name: 'A', index: 1 }], seeded(3));
+    const slots = pointerSegments(4, 2);
+    expect(order[slots[0]]).toBe('A');
+    expect(order[slots[1]]).toBe('A');
+    expect([...order].sort()).toEqual(['A', 'A', 'B', 'C']);
+  });
+
+  it('rejects a winner that is not in the list', () => {
+    expect(() => arrangeForWinners(names, [{ name: 'Zed', index: 2 }])).toThrow();
+    expect(() => arrangeForWinners(names, [{ name: 'Ana', index: 0 }, { name: 'Ana', index: 0 }])).toThrow();
+  });
+
+  it('shuffles the others differently from draw to draw', () => {
+    const winners = [{ name: 'Ana', index: 0 }, { name: 'Bob', index: 1 }];
+    const a = arrangeForWinners(names, winners, seeded(1)).join();
+    const b = arrangeForWinners(names, winners, seeded(99)).join();
+    expect(a).not.toBe(b);
+  });
+});
+
+describe('one spin, several winners', () => {
+  it('lines up every winner under its pointer when the wheel stops', () => {
+    const random = seeded(42);
+    for (let count = 2; count <= 10; count++) {
+      for (const n of [count + 1, count + 2, 12, 37, 100, 499]) {
+        if (n <= count) continue;
+        const list = Array.from({ length: n }, (_, i) => `P${i}`);
+        // Any distinct winners (the real ones come from pickRound).
+        const winners = Array.from({ length: count }, (_, j) => {
+          const index = (j * 7 + 3) % n;
+          return { name: list[index], index };
+        }).filter((w, i, all) => all.findIndex((x) => x.index === w.index) === i);
+        if (winners.length !== count) continue;
+
+        const order = arrangeForWinners(list, winners, random);
+        const slots = pointerSegments(n, count);
+        const start = random() * 720;
+        const final = stopRotation(start, 0, n, randomOffset(random));
+        slots.forEach((slot, j) => {
+          // Pointer j sits slot segments clockwise from 12 o'clock, so the
+          // wheel under it is the same as the wheel under 12 o'clock when
+          // the wheel is turned that much less.
+          const angle = slot * segmentAngle(n);
+          const under = segmentIndexAt(final - angle, n);
+          expect(under).toBe(slot);
+          expect(order[under]).toBe(winners[j].name);
+        });
+      }
+    }
   });
 });
